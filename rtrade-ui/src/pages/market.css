@@ -1,0 +1,121 @@
+/* Layout */
+.market {
+  min-height: 100vh;
+  background: #f9fafb; /* matches gray-50 */
+  color: #111827;      /* gray-900 */
+}
+
+.market__container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+/* Two-column layout: controls (left), charts (right) */
+.market__grid {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 16px;
+}
+
+/* Stack on small screens */
+@media (max-width: 960px) {
+  .market__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Sticky controls */
+.market__controls {
+  position: sticky;
+  top: 16px;
+  align-self: start;
+}
+
+/* Card look (pairs nicely with your Tailwind classes) */
+.card {
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.04);
+  padding: 16px;
+}
+
+.card + .card {
+  margin-top: 16px;
+}
+
+.card__title {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+/* Form grid inside controls */
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+@media (max-width: 960px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.label {
+  font-size: 0.875rem; /* text-sm */
+  color: #374151;      /* gray-700 */
+}
+
+.input,
+.select {
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid #e5e7eb;   /* gray-200 */
+  border-radius: 12px;
+  background: #fff;
+  outline: none;
+}
+
+.input:focus,
+.select:focus {
+  border-color: #2563eb33;     /* blue-600 with transparency */
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+/* Buttons row */
+.actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 6px;
+  flex-wrap: wrap;
+}
+
+/* Charts column */
+.market__charts .chart {
+  height: var(--chart-h, 420px);
+}
+
+.chart--candle {
+  --chart-h: 440px;
+}
+
+.chart--volume {
+  --chart-h: 220px;
+  margin-top: 12px;
+}
+
+/* Helpers */
+.error {
+  color: #dc2626; /* red-600 */
+  font-size: 0.875rem;
+}
+
+.badge {
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  background: #eef2ff; /* indigo-50 */
+  color: #3730a3;      /* indigo-800 */
+  border-radius: 9999px;
+}
