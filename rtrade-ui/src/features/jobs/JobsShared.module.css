@@ -1,0 +1,129 @@
+.timeline,
+.emptyState {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: var(--space-xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.emptyCopy {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.filters {
+  display: flex;
+  gap: var(--space-md);
+  align-items: center;
+}
+
+.filterButton {
+  border: none;
+  background: transparent;
+  padding: var(--space-2xs) var(--space-sm);
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.filterButtonActive {
+  background: var(--accent-primary);
+  color: var(--text-on-accent);
+}
+
+.kindSelect {
+  padding: var(--space-2xs) var(--space-sm);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.jobTable {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0;
+  padding: 0;
+}
+
+.jobTable th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: 2px solid var(--border-color, rgba(255,255,255,0.06));
+}
+
+.jobTable td {
+  padding: var(--space-sm) var(--space-md);
+  font-size: 0.85rem;
+  color: var(--text-primary);
+  border-bottom: 2px solid var(--border-color, rgba(255,255,255,0.04));
+  border-left: 1px solid var(--border-color, rgba(255,255,255,0.02));
+  border-right: 1px solid var(--border-color, rgba(255,255,255,0.02));
+}
+
+.jobRow { cursor: pointer; }
+.jobRow:hover { background: rgba(255,255,255,0.02); box-shadow: inset 0 -1px 0 var(--border-color, rgba(255,255,255,0.05)); }
+
+.dotPending { background: rgba(90, 199, 255, 0.35); }
+.dotRunning { background: var(--accent-primary); }
+.dotCancelled, .dotFailed { background: var(--danger-strong, #ff6b6b); }
+.dotCompleted { background: var(--success-strong, #2ecc71); }
+
+.pagination { display:flex; justify-content:center; align-items:center; gap:var(--space-md); margin-top:var(--space-lg); padding-top:var(--space-lg); border-top:1px solid var(--border-subtle); }
+.pageButton { padding: var(--space-2xs) var(--space-sm); border:1px solid var(--border-subtle); border-radius:var(--radius-pill); background:var(--bg-elevated); color:var(--text-primary); cursor:pointer; font-size:0.75rem; }
+.pageButton:disabled { opacity:0.5; cursor:not-allowed; }
+.pageButton:hover:not(:disabled) { background: var(--bg-hover); }
+.pageInfo { font-size:0.75rem; color:var(--text-muted); }
+
+.deleteActions { display:flex; justify-content:space-between; align-items:center; margin-top:var(--space-lg); padding-top:var(--space-lg); border-top:1px solid var(--border-subtle); gap:var(--space-md); }
+.deleteButton { padding: var(--space-2xs) var(--space-sm); border: 1px solid var(--danger-strong, #ff6b6b); border-radius: var(--radius-pill); background: var(--danger-strong, #ff6b6b); color: white; cursor: pointer; font-size: 0.75rem; font-weight: 500; }
+.deleteButton:hover:not(:disabled) { opacity: 0.9; }
+.deleteButton:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.statusDot { display:inline-block; width:10px; height:10px; border-radius:999px; margin-right:6px; vertical-align:middle; }
+
+/* Toolbar and action button shared styles moved from backtest module */
+.toolbar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 8px; }
+.btn {
+  background: var(--btn-bg, #fff);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* row zebra + update animation */
+.jobRow:nth-child(even) { background: var(--bg-even); }
+.rowUpdating { animation: highlightRow 2s ease-out; }
+@keyframes highlightRow { 0% { background-color: var(--color-highlight); } 100% { background-color: transparent; } }
+
+/* status badge variants (moved from backtest table module) */
+.statusBadge { padding: 4px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; text-transform: capitalize; }
+.status-success { background: #e6ffed; color: #2ecc71; }
+.status-running { background: #e8f4ff; color: #0078d4; }
+.status-failed { background: #ffecec; color: #ff6b6b; }
+.statusText { background: transparent !important; padding: 0 !important; margin: 0 !important; font-weight: 600; font-size: 0.9rem; }
+.indeterminate { box-shadow: inset 0 0 0 2px var(--accent); }
+
+/* small action button margin helper */
+.actionsCell button { margin-right: 6px; }

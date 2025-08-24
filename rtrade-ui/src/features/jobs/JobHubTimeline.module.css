@@ -1,0 +1,178 @@
+.timeline,
+.emptyState {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: var(--space-xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.header h2 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--text-secondary);
+}
+
+.filters {
+  display: flex;
+  gap: var(--space-md);
+  align-items: center;
+}
+
+.filterButton {
+  border: none;
+  background: transparent;
+  padding: var(--space-2xs) var(--space-sm);
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.filterButtonActive {
+  background: var(--accent-primary);
+  color: var(--text-on-accent);
+}
+
+.kindSelect {
+  padding: var(--space-2xs) var(--space-sm);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.emptyCopy {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+
+
+.jobTable {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0;
+  padding: 0;
+}
+
+.jobTable th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: 2px solid var(--border-color, rgba(255,255,255,0.06));
+}
+
+.jobTable td {
+  padding: var(--space-sm) var(--space-md);
+  font-size: 0.85rem;
+  color: var(--text-primary);
+  border-bottom: 2px solid var(--border-color, rgba(255,255,255,0.04));
+  border-left: 1px solid var(--border-color, rgba(255,255,255,0.02));
+  border-right: 1px solid var(--border-color, rgba(255,255,255,0.02));
+}
+
+.jobRow {
+  cursor: pointer;
+}
+
+.jobRow:hover {
+  background: rgba(255, 255, 255, 0.02);
+  /* Keep borders visible by using an inset outline */
+  box-shadow: inset 0 -1px 0 var(--border-color, rgba(255,255,255,0.05));
+}
+
+.dotPending {
+  background: rgba(90, 199, 255, 0.35);
+}
+
+.dotRunning {
+  background: var(--accent-primary);
+}
+
+.dotCancelled,
+.dotFailed {
+  background: var(--danger-strong, #ff6b6b);
+}
+
+.dotCompleted {
+  background: var(--success-strong, #2ecc71);
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-md);
+  margin-top: var(--space-lg);
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.pageButton {
+  padding: var(--space-2xs) var(--space-sm);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 0.75rem;
+}
+
+.pageButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pageButton:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.pageInfo {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.deleteActions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: var(--space-lg);
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--border-subtle);
+  gap: var(--space-md);
+}
+
+.deleteButton {
+  padding: var(--space-2xs) var(--space-sm);
+  border: 1px solid var(--danger-strong, #ff6b6b);
+  border-radius: var(--radius-pill);
+  background: var(--danger-strong, #ff6b6b);
+  color: white;
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.deleteButton:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.deleteButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

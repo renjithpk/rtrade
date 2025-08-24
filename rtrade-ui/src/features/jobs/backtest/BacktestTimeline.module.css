@@ -1,0 +1,51 @@
+.timeline,
+.emptyState {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: var(--space-xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.emptyCopy {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.jobTable {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0;
+  padding: 0;
+}
+
+.jobTable th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: 2px solid var(--border-color, rgba(255,255,255,0.06));
+}
+
+.jobTable td {
+  padding: var(--space-sm) var(--space-md);
+  font-size: 0.85rem;
+  color: var(--text-primary);
+  border-bottom: 2px solid var(--border-color, rgba(255,255,255,0.04));
+  border-left: 1px solid var(--border-color, rgba(255,255,255,0.02));
+  border-right: 1px solid var(--border-color, rgba(255,255,255,0.02));
+}
+
+/* Use shared .jobRow and .deleteButton from JobsShared.module.css; keep timeline-specific overrides here if needed. */
+

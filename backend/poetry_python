@@ -1,0 +1,5 @@
+#!/bin/bash
+# Wrapper script for poetry run python
+# Usage: ./poetry_python -c "print('hello')" or ./poetry_python script.py
+
+exec poetry run python "$@"

@@ -1,0 +1,524 @@
+/* BacktestControls - Professional horizontal bar layout */
+.controlsRoot { display: flex; flex-direction: column; gap: var(--space-sm); }
+.controlsBar { display: none; }
+
+/* Section grouping with visual hierarchy */
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.marketStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.marketRow {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-sm);
+}
+
+.quickRangesRow {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.quickBtn {
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: var(--type-small);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  height: 20px;
+  line-height: 1;
+  min-width: 28px;
+}
+
+.quickBtn:hover {
+  background: var(--bg-elevated);
+  border-color: var(--border-light);
+  color: var(--text);
+}
+
+.quickBtn:active {
+  transform: translateY(1px);
+}
+
+.block:hover { background: var(--card-hover); }
+
+/* small grid helpers */
+.grid { display: grid; gap: var(--space-sm); }
+.gridCols1 { grid-template-columns: 1fr; }
+.gridCols2 { grid-template-columns: repeat(2, 1fr); }
+.gridCols3 { grid-template-columns: repeat(3, 1fr); }
+.gridCols4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* Strategy: 50% template | 50% params row (Fast/Slow etc.) */
+.gridStrategy {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-sm);
+  align-items: start; /* top-align Template and Params */
+}
+.paramRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+
+/* JSON preview and edit button */
+.paramJsonPreview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.jsonPreviewWrap { position: relative; }
+.jsonBox {
+  margin: 0;
+  padding: 8px;
+  padding-right: 34px; /* leave room for inline edit icon */
+  background: var(--bg-elevated);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  max-height: 110px;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: var(--type-small);
+}
+.jsonEditIcon {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-tertiary);
+  color: var(--text);
+  font-size: var(--type-small);
+  cursor: pointer;
+}
+.jsonEditIcon:hover { background: var(--bg-elevated); }
+.editBtn {
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-tertiary);
+  color: var(--text);
+  cursor: pointer;
+}
+.editBtn:hover { background: var(--bg-elevated); }
+
+/* Export button - inherits from editBtn but with proper alignment */
+.exportBtn {
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-tertiary);
+  color: var(--text);
+  cursor: pointer;
+  align-self: center; /* Override the flex-start alignment */
+  height: 32px; /* Match actionBtn height for proper alignment */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.exportBtn:hover { background: var(--bg-elevated); }
+
+/* Modal styles */
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+}
+.modalContent {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  width: min(760px, 92vw);
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+}
+.modalHeader { padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.modalTitle { font-weight: 700; }
+.modalBody { padding: 10px 14px; overflow: auto; }
+.modalActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+}
+.modalBtn {
+  padding: 6px 12px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-tertiary);
+  color: var(--text);
+  cursor: pointer;
+}
+.modalPrimary { background: var(--primary); color: #fff; border-color: var(--primary); }
+.modalPrimary:hover { filter: brightness(1.05); }
+
+@media (max-width: 1200px) {
+  .gridCols4 { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 760px) {
+  .gridCols2, .gridCols3, .gridCols4 { grid-template-columns: 1fr; }
+}
+
+/* Section titles for better organization */
+.sectionTitle {
+  font-size: var(--type-caption);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-weak);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-right: var(--space-sm);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Compact field styling with optimized widths */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 60px; /* Reduced from 70px */
+  flex-shrink: 0;
+}
+
+.fieldLabel {
+  font-size: var(--type-caption); /* Smaller placeholder */
+  color: var(--text-weak);
+  font-weight: var(--font-weight-medium);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  margin-bottom: var(--space-xs);
+  white-space: nowrap;
+}
+
+.field__input,
+.field__select {
+  height: var(--input-height);
+  padding: 0 var(--space-sm); /* Reduced padding */
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: var(--type-small); /* Smaller font */
+  min-width: 0;
+  box-sizing: border-box;
+  transition: all 0.15s ease;
+}
+
+.field__input:focus,
+.field__select:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary-focus);
+}
+
+.field__input::placeholder {
+  color: var(--text-weak);
+  font-size: var(--type-caption); /* Smaller placeholder */
+}
+
+.fieldReadonly {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--input-height);
+  padding: 0 var(--space-sm);
+  background: var(--bg-elevated);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: var(--type-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Specific field width optimizations */
+.symbolField {
+  min-width: 90px; /* Reduced from 120px */
+  z-index: var(--z-dropdown); /* Use standard dropdown z-index */
+  position: relative;
+}
+
+/* Make symbol selector a bit larger for prominence */
+.symbolInput :global(.ss__control) {
+  min-height: calc(var(--input-height) + 6px);
+  height: calc(var(--input-height) + 6px);
+  font-size: var(--type-heading-lg);
+}
+.symbolInput :global(.ss__single-value) { font-weight: 700; letter-spacing: .2px; }
+.symbolInput :global(.ss__placeholder) { font-size: var(--type-body); }
+
+.gridFilters {
+  display: grid;
+  grid-template-columns: max-content max-content 1fr 1fr;
+  gap: var(--space-sm);
+  align-items: end;
+}
+
+/* Interval field - narrow since it's just a select */
+.intervalField {
+  min-width: 50px; /* minimal */
+  max-width: none;
+  width: max-content;
+}
+
+/* Adjust field slightly wider but still compact */
+.adjustField {
+  min-width: 60px;
+  max-width: none;
+  width: max-content;
+}
+
+/* Make selects auto-size to content without stretching */
+.intervalField .field__select,
+.adjustField .field__select {
+  width: auto;
+}
+
+/* Dates: prevent too-small inputs and allow them to take remaining space */
+.gridFilters > .field:nth-child(3),
+.gridFilters > .field:nth-child(4) {
+  min-width: 120px;
+}
+
+/* Strategy template field */
+.strategyField {
+  min-width: 70px; /* Compact strategy select */
+}
+.strategyDescription {
+  margin-top: 4px;
+  color: var(--text-weak);
+  font-size: var(--type-small);
+}
+
+/* Parameter fields for strategy */
+.paramField {
+  min-width: 45px; /* Very compact for numeric inputs */
+}
+
+.paramField .field__input {
+  padding: 0 var(--space-xs); /* Minimal padding for numeric inputs */
+  text-align: center; /* Center numeric values */
+}
+
+/* Capital field - can be wider for larger numbers */
+.capitalField {
+  min-width: 80px;
+}
+
+.gridCapital {
+  display: grid;
+  grid-template-columns: repeat(3, max-content) 1fr;
+  gap: var(--space-sm);
+  align-items: end;
+}
+.actionsInline { 
+  display: flex; 
+  justify-content: flex-end; 
+  gap: var(--space-sm);
+  align-items: center;
+}
+.narrowInput { width: 110px; }
+
+/* Remove the local DatePicker overrides since they're now global */
+
+/* SymbolSelector uses react-select now; custom overrides removed. */
+
+/* Date group - side by side dates with optimized widths */
+.dateGroup {
+  display: flex;
+  gap: var(--space-xs); /* Reduced gap */
+  position: relative; /* Ensure proper positioning context */
+  overflow: visible; /* Allow DatePicker popups to overflow */
+}
+
+.dateGroup .field {
+  min-width: 65px; /* Reduced from 80px for tighter date fields */
+  position: relative; /* Positioning context for DatePicker */
+  overflow: visible; /* Allow popup overflow */
+}
+
+.dateGroup .field__input {
+  font-size: var(--type-caption); /* Smaller font for dates */
+  padding: 0 var(--space-xs); /* Less padding */
+}
+
+/* DatePicker integration - minimal local overrides */
+.field .react-datepicker__input-container input {
+  width: 100%;
+  font-size: var(--type-caption); /* Consistent small font */
+  height: var(--input-height);
+  border: 1px solid var(--border-light);
+  background: var(--bg-elevated);
+  color: var(--text);
+  padding: 0 var(--space-xs);
+}
+
+.field .react-datepicker-wrapper {
+  width: 100%;
+}
+/* Ensure popper can render above controls bar */
+.controlsBar :global(.react-datepicker-popper) {
+  z-index: var(--z-datepicker);
+}
+.rangeField { min-width: 60px; }
+
+/* Actions section - prominent but compact */
+.actions {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  flex-shrink: 0;
+  padding-left: 16px;
+}
+
+.actionsRow { display: flex; gap: var(--space-sm); align-items: center; }
+
+.actionBtn {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 4px;
+  font-size: var(--type-body);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  height: 32px;
+  min-width: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.runBtn {
+  background: var(--primary);
+  color: #fff;
+  box-shadow: 0 2px 4px rgba(0, 120, 212, 0.2);
+}
+
+.runBtn:hover {
+  background: var(--primary-hover);
+  box-shadow: 0 3px 6px rgba(0, 120, 212, 0.3);
+  transform: translateY(-1px);
+}
+
+.stopBtn {
+  background: var(--error);
+  color: #fff;
+  box-shadow: 0 2px 4px rgba(209, 52, 56, 0.2);
+}
+
+.stopBtn:hover {
+  background: var(--error-hover);
+  box-shadow: 0 3px 6px rgba(209, 52, 56, 0.3);
+  transform: translateY(-1px);
+}
+
+.actionBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Error styling - compact */
+.error {
+  color: var(--error);
+  font-size: var(--type-caption);
+  background: color-mix(in oklab, var(--error), transparent 90%);
+  padding: 4px 8px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in oklab, var(--error), transparent 80%);
+  white-space: nowrap;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+
+/* (local DatePicker input overrides removed; globals handle this) */
+
+/* Responsive design improvements */
+@media (max-width: 1400px) {
+  .controlsBar {
+    gap: 16px;
+    padding: 0 8px;
+  }
+  
+  .section {
+    gap: 6px;
+    padding: 6px 10px;
+  }
+  
+  .field {
+    min-width: 60px;
+  }
+  
+  .symbolInput {
+    min-width: 80px;
+  }
+  
+  .dateGroup .field {
+    min-width: 70px;
+  }
+}
+
+@media (max-width: 1200px) {
+  .sectionTitle {
+    display: none; /* Hide section titles on smaller screens */
+  }
+  
+  .section {
+    background: none;
+    border: none;
+    padding: 4px 6px;
+  }
+  
+  .quickRanges {
+  display: none; /* kept for backwards-compat UI state; may be re-enabled by feature flag */
+  }
+}
+
+/* Improved scrollbar for horizontal overflow */
+.controlsBar::-webkit-scrollbar {
+  height: 4px;
+}
+
+.controlsBar::-webkit-scrollbar-track {
+  background: #222;
+}
+
+.controlsBar::-webkit-scrollbar-thumb {
+  background: #555;
+  border-radius: 2px;
+}
+
+.controlsBar::-webkit-scrollbar-thumb:hover {
+  background: #666;
+}

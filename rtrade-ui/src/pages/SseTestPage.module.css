@@ -1,0 +1,81 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.5rem;
+  font-family: var(--font-sans, system-ui, sans-serif);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.eventTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.eventTable th,
+.eventTable td {
+  border: 1px solid var(--border-color, #967c7c);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.eventTable thead {
+  background: var(--bg-elevated, #2a2a2a);
+}
+
+.eventTable th {
+  color: var(--text, #ffffff);
+  font-weight: 600;
+}
+
+.status {
+  font-size: 0.85rem;
+  color: var(--text-subtle, #555);
+}
+
+.eventRow {
+  transition: background-color 0.2s ease-in-out;
+}
+
+.payload {
+  font-family: var(--font-mono, "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace);
+  white-space: pre-wrap;
+  word-break: break-word;
+  display: block;
+}
+
+.modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modalContent {
+  background: var(--bg, white);
+  padding: 1rem;
+  border-radius: 0.5rem;
+  max-width: 80%;
+  max-height: 80%;
+  overflow: auto;
+  position: relative;
+}
+
+.modalContent pre {
+  font-family: var(--font-mono, "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace);
+  white-space: pre-wrap;
+  word-break: break-word;
+}

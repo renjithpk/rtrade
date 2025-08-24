@@ -1,0 +1,917 @@
+/* Bucket evaluation page styles */
+
+.container {
+  padding: 2rem;
+  max-width: 1400px;
+  margin: 0 auto;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  margin-bottom: 2rem;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 1.5rem;
+}
+
+.title {
+  font-size: 2rem;
+  font-weight: 600;
+  color: var(--text);
+  margin: 0 0 0.5rem 0;
+}
+
+.subtitle {
+  color: var(--text-secondary);
+  font-size: 1.1rem;
+  margin: 0;
+}
+
+/* Top Controls Bar */
+.topControls {
+  display: flex;
+  gap: 2rem;
+  margin-bottom: 2rem;
+  background: var(--bg-secondary);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border);
+  padding: 1.5rem;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.mainContent {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-secondary);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border);
+}
+
+.loading {
+  text-align: center;
+  padding: 4rem;
+  color: var(--text-secondary);
+  font-size: 1.1rem;
+}
+
+.emptyState {
+  padding: 4rem;
+  text-align: center;
+  color: var(--text-secondary);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+.emptyState h3 {
+  color: var(--text);
+  margin: 0 0 1rem 0;
+}
+
+.emptyState p {
+  margin: 0.5rem 0;
+  line-height: 1.6;
+}
+
+.link {
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+/* Bucket Selector Styles */
+
+.bucketSelector {
+  flex: 1;
+  min-width: 300px;
+}
+
+.sectionTitle {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text);
+  margin: 0 0 1rem 0;
+}
+
+.noBuckets {
+  text-align: center;
+  padding: 2rem 0;
+  color: var(--text-muted);
+}
+
+.bucketList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.bucketItem {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: left;
+}
+
+.bucketItem:hover {
+  background: var(--hover);
+  border-color: var(--border-light);
+}
+
+.bucketItem.selected {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: white;
+}
+
+.bucketName {
+  font-weight: 500;
+  margin-bottom: 0.25rem;
+}
+
+.bucketMeta {
+  font-size: 0.875rem;
+  opacity: 0.8;
+}
+
+/* Evaluation Controls Styles */
+
+.evaluationControls {
+  flex: 2;
+  min-width: 400px;
+  display: flex;
+  flex-direction: column;
+}
+
+.evaluationControls .sectionTitle {
+  margin-bottom: 1rem;
+}
+
+.controlsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.controlGroup {
+  display: flex;
+  flex-direction: column;
+}
+
+.controlGroup label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.controlGroup input,
+.controlGroup select {
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.controlGroup input[type="checkbox"] {
+  width: auto;
+  margin-right: 0.5rem;
+}
+
+.controlGroup input:focus,
+.controlGroup select:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary-focus);
+}
+
+.evaluateButton {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  background: var(--primary);
+  color: white;
+  border: none;
+  border-radius: var(--radius-md);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.evaluateButton:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.evaluateButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+
+
+/* Evaluation Results Styles */
+
+.evaluationResults {
+  padding: 2rem;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.resultsHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.manageBucketButton {
+  padding: 0.5rem 1rem;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.manageBucketButton:hover {
+  background: var(--hover);
+  border-color: var(--primary);
+}
+
+.resultsSummary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+}
+
+.summaryCard {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  text-align: center;
+}
+
+.summaryLabel {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.5rem;
+}
+
+.summaryValue {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Symbol Ranking Table Styles */
+
+.rankingTable {
+  margin-top: 1rem;
+}
+
+.tableTitle {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text);
+  margin: 0 0 1rem 0;
+}
+
+.tableContainer {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: auto;
+  max-height: 400px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.table th {
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 600;
+  padding: 0.75rem 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.table td {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--border-light);
+  color: var(--text-secondary);
+}
+
+.table tr:hover {
+  background: var(--hover);
+}
+
+.table tr.allocated {
+  background: var(--primary-focus);
+}
+
+.table tr.allocated:hover {
+  background: var(--primary-focus);
+}
+
+.symbolCell {
+  font-weight: 500;
+  color: var(--text) !important;
+}
+
+.numberCell {
+  text-align: right;
+  font-family: monospace;
+}
+
+/* Allocation Recommendations Styles */
+
+.portfolioSummary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.allocationChart {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.allocationBar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.allocationBar:last-child {
+  margin-bottom: 0;
+}
+
+.allocationSymbol {
+  font-weight: 500;
+  color: var(--text);
+  min-width: 80px;
+  text-align: left;
+}
+
+.allocationBarContainer {
+  flex: 1;
+  position: relative;
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-md);
+  height: 24px;
+  overflow: hidden;
+}
+
+.allocationBarFill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--primary), var(--primary-hover));
+  transition: width 0.3s ease;
+}
+
+.allocationWeight {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.recommendationActions {
+  margin-top: 1rem;
+}
+
+.recommendationNote {
+  color: var(--text-muted);
+  font-style: italic;
+  font-size: 0.875rem;
+  margin: 0;
+  text-align: center;
+  padding: 1rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+/* Responsive Design */
+
+
+
+
+
+
+
+
+
+/* Enhanced Evaluation Results Styles */
+.portfolioSummary {
+  display: flex;
+  gap: 2rem;
+  padding: 1.5rem;
+  background: var(--bg-secondary);
+  border-radius: var(--radius-lg);
+  margin-bottom: 2rem;
+  flex-wrap: wrap;
+}
+
+.summaryMetric {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 120px;
+}
+
+.metricLabel {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.metricValue {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.headerActions {
+  display: flex;
+  gap: 1rem;
+}
+
+/* Enhanced Metrics Table Styles */
+.metricsTableContainer {
+  background: var(--bg);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.tableHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.5rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-secondary);
+}
+
+.tableTitle {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.tableControls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.tableInfo {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.tableWrapper {
+  overflow-x: auto;
+  max-height: 600px;
+  overflow-y: auto;
+}
+
+.metricsTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.metricsTable thead {
+  position: sticky;
+  top: 0;
+  background: var(--bg-secondary);
+  z-index: 10;
+}
+
+.metricsTable th {
+  padding: 1rem 0.75rem;
+  text-align: left;
+  font-weight: 600;
+  color: var(--text);
+  border-bottom: 2px solid var(--border);
+  white-space: nowrap;
+}
+
+.sortableHeader {
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.2s ease;
+}
+
+.sortableHeader:hover {
+  background: var(--hover);
+  color: var(--primary);
+}
+
+.header {
+  color: var(--text-secondary);
+}
+
+.tableRow {
+  transition: all 0.2s ease;
+}
+
+.tableRow:hover {
+  background: var(--hover);
+}
+
+.allocatedRow {
+  background: rgba(0, 197, 81, 0.05);
+}
+
+.allocatedRow:hover {
+  background: rgba(0, 197, 81, 0.1);
+}
+
+.metricsTable td {
+  padding: 0.875rem 0.75rem;
+  border-bottom: 1px solid var(--border-lighter);
+  vertical-align: middle;
+}
+
+.rankCell {
+  width: 60px;
+}
+
+.rankBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 24px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.topRank {
+  background: var(--primary);
+  color: white;
+  border-color: var(--primary);
+}
+
+.symbolCell {
+  width: 100px;
+  font-weight: 600;
+}
+
+.symbolName {
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.numberCell {
+  text-align: right;
+  font-family: monospace;
+  width: 100px;
+}
+
+.profitValue,
+.cagrValue {
+  font-weight: 600;
+}
+
+.winRateValue {
+  color: var(--text);
+}
+
+.drawdownValue {
+  font-weight: 500;
+}
+
+.weightValue {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.noWeight {
+  color: var(--text-secondary);
+}
+
+.statusCell {
+  width: 120px;
+  text-align: center;
+}
+
+.allocatedBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.75rem;
+  background: rgba(0, 197, 81, 0.1);
+  color: var(--success);
+  border: 1px solid rgba(0, 197, 81, 0.2);
+  border-radius: var(--radius-md);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.notAllocatedBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.75rem;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.tableFooter {
+  padding: 1rem 1.5rem;
+  border-top: 1px solid var(--border);
+  background: var(--bg-secondary);
+}
+
+.legend {
+  display: flex;
+  gap: 2rem;
+  align-items: center;
+}
+
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.legendColor {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}
+
+.allocatedColor {
+  background: rgba(0, 197, 81, 0.3);
+}
+
+.notAllocatedColor {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+}
+
+@media (max-width: 1024px) {
+  .topControls {
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+  
+  .bucketSelector,
+  .evaluationControls {
+    min-width: unset;
+  }
+  
+  .controlsGrid {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .container {
+    padding: 1rem;
+  }
+  
+  .topControls {
+    padding: 1rem;
+    gap: 1rem;
+  }
+  
+  .controlsGrid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+  
+  .resultsSummary {
+    grid-template-columns: 1fr;
+  }
+  
+  .portfolioSummary {
+    grid-template-columns: 1fr;
+  }
+  
+  .table {
+    font-size: 0.8rem;
+  }
+  
+  .table th,
+  .table td {
+    padding: 0.5rem 0.25rem;
+  }
+}
+
+/* Modal styles */
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  padding: 2rem;
+  overflow-y: auto;
+}
+
+.modal {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  width: min(800px, 90vw);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-lg);
+  margin: auto;
+}
+
+.editForm {
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  overflow-y: auto;
+  max-height: calc(90vh - 4rem);
+}
+
+.editForm h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.formGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.formGroup label {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.formGroup input,
+.formGroup select,
+.formGroup textarea {
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.formGroup input:focus,
+.formGroup select:focus,
+.formGroup textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1);
+}
+
+.formGroup textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+
+.formGroup small {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+/* Form grid layout - 2 column grid */
+.formGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+/* Span rows - makes an element span 3 rows (for Strategy Parameters) */
+.spanRows {
+  grid-row: span 3;
+}
+
+/* Full width form group */
+.fullWidth {
+  grid-column: 1 / -1;
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.formActions button {
+  padding: 0.75rem 1.5rem;
+  border-radius: var(--radius-md);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.formActions button[type="button"]:first-of-type {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.formActions button[type="button"]:first-of-type:hover {
+  background: var(--bg-secondary);
+}
+
+.formActions button[type="button"]:nth-of-type(2) {
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  color: white;
+}
+
+.formActions button[type="button"]:nth-of-type(2):hover {
+  background: var(--accent-hover);
+}
+
+.formActions button[type="button"]:last-of-type {
+  background: var(--primary);
+  border: 1px solid var(--primary);
+  color: white;
+}
+
+.formActions button[type="button"]:last-of-type:hover {
+  background: var(--primary-hover);
+}
+
+.formActions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Temp bucket indicator */
+.tempModified {
+  border-left: 3px solid var(--accent) !important;
+}
+
+.tempIndicator {
+  color: var(--accent);
+  font-weight: 500;
+  font-size: 0.8rem;
+}
+
+.selectedIndicator {
+  color: var(--primary);
+  font-weight: 500;
+  font-size: 0.8rem;
+}
