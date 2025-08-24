@@ -1,0 +1,417 @@
+import { useEffect, useMemo, useState } from "react";
+import styles from "./BacktestPage.module.css";
+import BacktestControls, { 
+  type QuickRange
+} from "../components/BacktestControls";
+import BacktestChart from "../components/charts/BacktestChart";
+import EquityCurve from "../components/charts/EquityCurve";
+import type { 
+  Interval, 
+  Adjust, 
+  OHLCVRow, 
+  StrategyTemplate, 
+  StrategyParams 
+} from "../features/market/types";
+import { useBacktest, useOHLCV, useStrategies } from "../features/market/hooks";
+import { DEFAULT_TIMEZONE } from "../lib/config";
+import logger from "../lib/logger";
+// import { runBacktest } from "../features/market/api";
+import TradeList from "../components/TradeList";
+
+// Dummy child component for Parameter Sweep
+function DummyParameterSweep() {
+  return (
+    <div className={styles.dummySweep}>
+      <h4>Parameter Sweep Placeholder</h4>
+      <p>(Heatmap + Table will go here)</p>
+    </div>
+  );
+}
+
+export default function BacktestPage() {
+  const log = logger.ns("BacktestPage");
+  // Show HUD only when explicitly requested via query param ?debug=1
+  const showDebugHud = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return new URLSearchParams(window.location.search).get('debug') === '1';
+    } catch {
+      return false;
+    }
+  }, []);
+  // Backtest state
+  const [symbol, setSymbol] = useState("AAPL");
+  const [interval, setInterval] = useState<Interval>("1d");
+  const [adjust, setAdjust] = useState<Adjust>("split");
+  const [startDate, setStartDate] = useState<Date | null>(new Date("2024-01-01"));
+  const [endDate, setEndDate] = useState<Date | null>(new Date("2024-12-31"));
+  const [strategyTemplate, setStrategyTemplate] = useState<StrategyTemplate>("");
+  const [strategyParams, setStrategyParams] = useState<StrategyParams>({});
+  const [initialCapital, setInitialCapital] = useState(100000);
+  const [slippagePct, setSlippagePct] = useState(0.05);
+  const [commissionPerTrade, setCommissionPerTrade] = useState(1.0);
+  const [error, setError] = useState<string | null>(null);
+
+  // Chart data state
+  const [chartData, setChartData] = useState<OHLCVRow[]>([]);
+  // Backtest state via hook
+  const { run: runBt, cancel: cancelBt, isRunning, error: btError, trades, equitySeries, metrics } = useBacktest();
+  const [showTrades] = useState(true);
+  const [showVolume] = useState(true);
+
+  const intervals: Interval[] = ["1m", "5m", "15m", "1h", "1d", "1wk"];
+  const { strategies, error: stratError } = useStrategies();
+  const strategyTemplates: StrategyTemplate[] = useMemo(() => strategies.map(s => s.name), [strategies]);
+  const strategySchemas = useMemo(() => Object.fromEntries(strategies.map(s => [s.name, s.paramsSchema || null])) as Record<string, unknown>, [strategies]);
+  const strategyUiSchemas = useMemo(() => Object.fromEntries(strategies.map(s => [s.name, s.uiSchema || undefined])) as Record<string, unknown>, [strategies]);
+  const strategyDescriptions = useMemo(() => Object.fromEntries(strategies.map(s => [s.name, s.description || undefined])), [strategies]) as Record<string, string | undefined>;
+  const strategyDefaults = useMemo(() => Object.fromEntries(strategies.map(s => [s.name, s.defaultParams || {}])) as Record<string, unknown>, [strategies]);
+
+  // Initialize template and params from first strategy when loaded
+  // Load from localStorage on mount
+  useEffect(() => {
+    try {
+      const savedTpl = localStorage.getItem('bt.strategyTemplate');
+      const savedParams = localStorage.getItem('bt.strategyParams');
+      if (savedTpl) {
+        log.debug("init:load saved template", savedTpl);
+        setStrategyTemplate(savedTpl as StrategyTemplate);
+      }
+      if (savedParams) {
+        const parsed = JSON.parse(savedParams);
+        const keys = Object.keys(parsed || {});
+        log.debug("init:load legacy params", { keys });
+        if (keys.length > 0) setStrategyParams(parsed);
+      }
+    } catch { /* ignore */ }
+  }, []);
+
+  // Initialize first strategy if none selected
+  useEffect(() => {
+    if (!strategyTemplate && strategies.length > 0) {
+      const first = strategies[0];
+  log.debug("init:first strategy", first.name);
+      setStrategyTemplate(first.name as StrategyTemplate);
+      setStrategyParams((first.defaultParams as Record<string, unknown>) || {});
+    }
+  }, [strategies, strategyTemplate]);
+
+  // Persist selection
+  useEffect(() => {
+    try {
+      if (strategyTemplate) {
+        log.debug("persist:template", strategyTemplate);
+        localStorage.setItem('bt.strategyTemplate', strategyTemplate);
+      }
+    } catch {}
+  }, [strategyTemplate]);
+  // Persist params per template
+  useEffect(() => {
+    try {
+      if (strategyTemplate) {
+        const keys = Object.keys(strategyParams || {});
+        // Avoid persisting empty params; let defaults win on next load
+        if (keys.length > 0) {
+          log.debug("persist:params", { template: strategyTemplate, keys });
+          localStorage.setItem(`bt.strategyParams.${strategyTemplate}`, JSON.stringify(strategyParams || {}));
+        } else {
+          log.debug("persist:params:skip empty", { template: strategyTemplate });
+        }
+      }
+    } catch {}
+  }, [strategyParams, strategyTemplate]);
+
+  // When template changes, attempt to load saved params for that template or fall back to defaults
+  useEffect(() => {
+    if (!strategyTemplate) return;
+    try {
+      const saved = localStorage.getItem(`bt.strategyParams.${strategyTemplate}`);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        const keys = Object.keys(parsed || {});
+        if (keys.length > 0) {
+          log.debug("template change:load saved", { template: strategyTemplate, source: "saved", keys });
+          setStrategyParams(parsed);
+          return;
+        } else {
+          log.debug("template change:ignore empty saved", { template: strategyTemplate });
+        }
+      }
+    } catch { /* ignore */ }
+    const def = (strategyDefaults[strategyTemplate] as Record<string, unknown> | undefined) ?? {};
+  log.debug("template change:use defaults", { template: strategyTemplate, keys: Object.keys(def) });
+    setStrategyParams(def);
+  }, [strategyTemplate, strategyDefaults]);
+
+  const handleQuickRange = (range: QuickRange) => {
+  log.debug("quickRange", range);
+    const now = new Date();
+    let start = new Date();
+    
+    switch (range) {
+      case "1M":
+        start.setMonth(now.getMonth() - 1);
+        break;
+      case "3M":
+        start.setMonth(now.getMonth() - 3);
+        break;
+      case "6M":
+        start.setMonth(now.getMonth() - 6);
+        break;
+      case "YTD":
+        start = new Date(now.getFullYear(), 0, 1);
+        break;
+      case "1Y":
+        start.setFullYear(now.getFullYear() - 1);
+        break;
+      case "MAX":
+        start = new Date("2020-01-01");
+        break;
+    }
+    
+    setStartDate(start);
+    setEndDate(now);
+  };
+
+  const handleRunBacktest = async () => {
+    log.info("runBacktest click");
+    setError(null);
+    const isIntraday = (i: Interval) => /m$|h$/.test(i);
+    const toISOorDate = (d: Date | null) => {
+      if (!d) return undefined;
+      return isIntraday(interval)
+        ? d.toISOString()
+        : new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0)).toISOString();
+    };
+    const req = {
+      symbol,
+      interval,
+      adjust,
+      startDate: toISOorDate(startDate)!,
+      endDate: toISOorDate(endDate)!,
+      strategy: { template: strategyTemplate, params: strategyParams },
+      initialCapital,
+      slippagePct,
+      commissionPerTrade,
+      response_tz: DEFAULT_TIMEZONE,
+    };
+    log.debug("run:request", {
+      template: strategyTemplate,
+      paramKeys: Object.keys((strategyParams || {}) as Record<string, unknown>),
+      interval,
+      adjust
+    });
+    await runBt(req);
+  };
+
+  // Trade click handler not used in minimal chart yet; will be re-added when overlays are ported
+
+  const handleStopBacktest = () => {
+    cancelBt();
+  };
+
+  // Build OHLCV params similar to MarketPage (interval-aware dates, tz)
+  const isIntraday = (i: Interval) => /m$|h$/.test(i);
+  const fmt = (d: Date | null) => d ? `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}` : undefined;
+  const ohlcvOpts = useMemo(() => {
+    // Provide a sane default window when dates are not set (~6 months)
+    let s = startDate, e = endDate;
+    if (!s && !e) {
+      const now = new Date();
+      e = now;
+      s = new Date(now.getFullYear(), now.getMonth() - 6, now.getDate());
+    }
+    const startStr = s ? (isIntraday(interval) ? s.toISOString() : fmt(s)) : undefined;
+    const endStr = e ? (isIntraday(interval) ? e.toISOString() : fmt(e)) : undefined;
+  const opts = { interval, adjust, start: startStr, end: endStr, response_tz: DEFAULT_TIMEZONE };
+  log.debug("ohlcvOpts", { symbol, ...opts });
+  return opts;
+  }, [interval, adjust, startDate, endDate]);
+
+  const { data: ohlcv, error: ohlcvError } = useOHLCV(symbol, ohlcvOpts);
+
+  useEffect(() => {
+    log.debug("ohlcv result", { rows: ohlcv?.rows?.length ?? 0, error: ohlcvError });
+    setChartData(ohlcv?.rows ?? []);
+    setError(ohlcvError ?? null);
+  }, [ohlcv?.rows, ohlcvError]);
+
+  useEffect(() => { log.debug("filters", { symbol, interval, adjust }); }, [symbol, interval, adjust]);
+  useEffect(() => { log.debug("dates", { startDate, endDate }); }, [startDate, endDate]);
+  useEffect(() => { log.debug("strategy", { strategyTemplate, strategyParams }); }, [strategyTemplate, strategyParams]);
+  useEffect(() => { if (stratError) log.error("strategy discovery error", stratError); }, [stratError]);
+
+  // Derived metrics computed client-side for a richer panel
+  const derived = useMemo(() => {
+    const pnls = (trades || []).map(t => t.pnl).filter((p): p is number => typeof p === 'number');
+    const grossProfit = pnls.filter(p => p > 0).reduce((a, b) => a + b, 0);
+    const grossLoss = pnls.filter(p => p < 0).reduce((a, b) => a + b, 0);
+    const winPnls = pnls.filter(p => p > 0);
+    const lossPnls = pnls.filter(p => p < 0);
+    const avgWin = winPnls.length ? (winPnls.reduce((a, b) => a + b, 0) / winPnls.length) : 0;
+    const avgLoss = lossPnls.length ? (lossPnls.reduce((a, b) => a + b, 0) / lossPnls.length) : 0;
+    const profitFactor = (grossProfit > 0 && grossLoss < 0) ? (grossProfit / Math.abs(grossLoss)) : null;
+
+    // Annualized return using equitySeries if available, else netProfit
+    const startTs = equitySeries?.[0]?.ts || (startDate ? startDate.toISOString() : null);
+    const endTs = equitySeries?.[equitySeries.length - 1]?.ts || (endDate ? endDate.toISOString() : null);
+    const startEquity = equitySeries?.[0]?.equity ?? initialCapital;
+    const endEquity = equitySeries?.[equitySeries.length - 1]?.equity ?? (initialCapital + (metrics?.netProfit ?? 0));
+    let annualReturn: number | null = null;
+    if (startTs && endTs && startEquity > 0 && endEquity > 0) {
+      const ms = new Date(endTs).getTime() - new Date(startTs).getTime();
+      const years = ms / (365.25 * 24 * 3600 * 1000);
+      if (years > 0) annualReturn = Math.pow(endEquity / startEquity, 1 / years) - 1;
+    }
+
+    return { grossProfit, grossLoss, avgWin, avgLoss, profitFactor, annualReturn };
+  }, [trades, equitySeries, metrics, initialCapital, startDate, endDate]);
+
+  return (
+    <div className={styles.backtestLayout}>
+      {showDebugHud && (
+        <div style={{
+          position: 'fixed', top: 8, right: 8, zIndex: 9999,
+          background: 'rgba(0,0,0,0.7)', color: '#ddd', border: '1px solid #444',
+          borderRadius: 6, padding: '8px 10px', fontSize: 12, maxWidth: 360, lineHeight: 1.3
+        }}>
+          <div style={{ fontWeight: 600, marginBottom: 4 }}>Debug</div>
+          <div>symbol: <b>{symbol}</b></div>
+          <div>interval: <b>{interval}</b> | adjust: <b>{adjust}</b></div>
+          <div>start: <b>{ohlcvOpts.start || '—'}</b></div>
+          <div>end: <b>{ohlcvOpts.end || '—'}</b></div>
+          <div>rows: <b>{chartData.length}</b> | running: <b>{String(isRunning)}</b></div>
+          {error && <div style={{ color: '#ff6b6b' }}>error: {error}</div>}
+          {btError && <div style={{ color: '#ff6b6b' }}>bt error: {btError}</div>}
+        </div>
+      )}
+      {/* Main Area: Left (Controls + Results) | Right (Chart Stack) */}
+      <div className={styles.mainArea}>
+        {/* Left Column: Controls + Results (30%) */}
+        <div className={styles.leftColumn}>
+          <div className={styles.controlsContainer}>
+            <BacktestControls
+              symbol={symbol}
+              interval={interval}
+              adjust={adjust}
+              startDate={startDate}
+              endDate={endDate}
+              strategyTemplate={strategyTemplate}
+              strategyParams={strategyParams}
+              strategyTemplates={strategyTemplates}
+              strategyDescriptions={strategyDescriptions}
+              strategySchemas={strategySchemas}
+              strategyUiSchemas={strategyUiSchemas}
+              strategyDefaults={strategyDefaults}
+              initialCapital={initialCapital}
+              slippagePct={slippagePct}
+              commissionPerTrade={commissionPerTrade}
+              intervals={intervals}
+              onSymbolChange={setSymbol}
+              onIntervalChange={setInterval}
+              onAdjustChange={setAdjust}
+              onStartDateChange={setStartDate}
+              onEndDateChange={setEndDate}
+              onStrategyTemplateChange={setStrategyTemplate}
+              onStrategyParamsChange={setStrategyParams}
+              onInitialCapitalChange={setInitialCapital}
+              onSlippagePctChange={setSlippagePct}
+              onCommissionPerTradeChange={setCommissionPerTrade}
+              onQuickRange={handleQuickRange}
+              onRunBacktest={handleRunBacktest}
+              onStopBacktest={handleStopBacktest}
+              isRunning={isRunning}
+              error={error}
+            />
+          </div>
+
+          {/* Results Panel (fills remaining in left column) */}
+          <div className={styles.resultsPanel}>
+            <div className={styles.tradeList}>
+              <div style={{ marginTop: 5, height: '100%', marginBottom: 5 }}>
+                <TradeList trades={trades} onRowClick={() => { /* TODO: open modal */ }} />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Column: Chart Stack (70%) */}
+        <div className={styles.chartStack}>
+          <div className={styles.chartArea}>
+            <BacktestChart
+              rows={chartData}
+              symbol={symbol}
+              showVolume={showVolume}
+              trades={trades}
+              showTrades={showTrades}
+              onTradeClick={() => { /* TODO: open trade details */ }}
+            />
+          </div>
+          {/* Equity Curve (thin panel under main chart) */}
+          <div className={styles.equityCurveRight}>
+            <EquityCurve series={equitySeries || []} />
+          </div>
+          {/* Metrics strip (single row tiles) */}
+          <div className={styles.metricsStrip}>
+            {!metrics ? (
+              <div style={{ color: '#888', fontSize: 12 }}>No results</div>
+            ) : (
+              <div style={{ display: 'flex', gap: 10 }}>
+                {typeof metrics.netProfit === 'number' && (
+                  <MetricCard label="Net Profit" value={fmtNumber(metrics.netProfit)} />
+                )}
+                {typeof metrics.winRate === 'number' && (
+                  <MetricCard label="Win Rate" value={`${(metrics.winRate * 100).toFixed(1)}%`} />
+                )}
+                {typeof metrics.totalTrades === 'number' && (
+                  <MetricCard label="Total Trades" value={`${metrics.totalTrades}`} />
+                )}
+                {metrics.maxDrawdown != null && (
+                  <MetricCard label="Max Drawdown" value={fmtPercent(metrics.maxDrawdown)} />
+                )}
+                {derived?.profitFactor != null && (
+                  <MetricCard label="Profit Factor" value={derived.profitFactor.toFixed(2)} />
+                )}
+                <MetricCard label="Gross Profit" value={fmtNumber(derived.grossProfit)} />
+                <MetricCard label="Gross Loss" value={fmtNumber(derived.grossLoss)} />
+                <MetricCard label="Avg Win" value={fmtNumber(derived.avgWin)} />
+                <MetricCard label="Avg Loss" value={fmtNumber(derived.avgLoss)} />
+                {derived?.annualReturn != null && (
+                  <MetricCard label="Annual Return" value={fmtPercent(derived.annualReturn)} />
+                )}
+              </div>
+            )}
+          </div>
+          <div className={styles.sweepPanel}>
+            <DummyParameterSweep />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MetricCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className={styles.metricCard}>
+      <div className={styles.metricLabel}>{label}</div>
+      <div className={styles.metricValue}>{value}</div>
+    </div>
+  );
+}
+
+function fmtNumber(n: number) {
+  try {
+    return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(n);
+  } catch {
+    return String(n);
+  }
+}
+
+function fmtPercent(n: number) {
+  try {
+    return `${(n * 100).toFixed(2)}%`;
+  } catch {
+    return String(n);
+  }
+}

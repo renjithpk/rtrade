@@ -1,0 +1,138 @@
+.backtestLayout {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+}
+
+/* Main Area: Left (Controls + Results) | Right (Chart Stack) */
+.mainArea {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+}
+
+/* Left Column (≈40%): Controls + Results */
+.leftColumn {
+  flex: 1.6; /* ~40% vs 60% */
+  display: flex;
+  flex-direction: column;
+  min-width: 280px;
+  max-width: 520px;
+  border-right: 1px solid var(--border);
+  background: var(--bg-secondary);
+}
+
+.controlsContainer {
+  padding: var(--space-sm);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-secondary);
+}
+
+/* Right Column (≈60%): Chart Stack */
+.chartStack {
+  flex: 2.4; /* ~60% */
+  display: flex;
+  flex-direction: column;
+  background: var(--chart-bg);
+}
+
+/* Chart Area (top of chart stack) */
+.chartArea {
+  flex: 0.63; /* slightly reduced to make room for equity curve panel */
+  padding: var(--space-sm);
+  background: var(--chart-bg);
+  min-height: 420px; /* ensure visible space for the chart */
+}
+
+/* Equity curve panel under main chart (right column) */
+.equityCurveRight {
+  flex: 0.17; /* ~17% of right stack height */
+  padding: 0 var(--space-sm) var(--space-sm) var(--space-sm);
+  border-top: 1px solid var(--border);
+  background: var(--bg-tertiary);
+  min-height: 120px;
+}
+
+/* Metrics Strip (single row) */
+.metricsStrip {
+  flex: 0.1; /* ~10% */
+  padding: var(--space-xs) var(--space-sm);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-tertiary);
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+}
+
+/* Parameter Sweep Panel (20% of chart stack) */
+.sweepPanel {
+  flex: 0.2;
+  padding: var(--space-sm);
+  background: var(--bg-elevated);
+  overflow-y: auto;
+}
+
+/* Results Panel (fills remaining of left column) */
+.resultsPanel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-sm);
+  background: var(--bg-secondary);
+}
+
+/* Old metrics block removed from left panel */
+
+.metricCard {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+.metricLabel {
+  color: var(--text-muted);
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+
+.metricValue {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.equityCurve {
+  flex: 0.2;
+  min-height: 100px;
+  border-bottom: 1px solid var(--border);
+  padding: var(--space-sm) 0;
+}
+
+.tradeList {
+  flex: 1;
+  min-height: 0; /* allow child to size and scroll */
+  overflow: hidden;
+  padding: var(--space-sm) 0;
+}
+
+/* Dummy Component Styling */
+.dummySweep {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-muted);
+  font-size: var(--font-size-lg);
+}
+
+@media (max-width: 960px) {
+  .mainArea { flex-direction: column; }
+  .leftColumn { flex: 0 0 auto; max-width: none; border-right: none; border-bottom: 1px solid var(--border); }
+  .chartStack { flex: 1; }
+}

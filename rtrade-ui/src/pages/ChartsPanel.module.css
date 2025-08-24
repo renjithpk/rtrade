@@ -1,0 +1,22 @@
+/* Scoped styles for ChartsPanel */
+.chart {
+  height: var(--chart-h, 420px);
+}
+
+.chart--candle { --chart-h: 440px; }
+
+.chart--volume { --chart-h: 220px; margin-top: 12px; }
+
+.cardChart {
+  display: flex;
+  flex-direction: column;
+}
+
+.chartInner {
+  flex: 1 1 auto;
+  min-height: var(--chart-h, 420px);
+  width: 100%;
+}
+
+.title { margin-bottom: .5rem; }
+.loading { font-size: var(--fs-sm); color: #4b5563; }

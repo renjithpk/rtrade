@@ -1,0 +1,82 @@
+/* Neutral base (don’t center the app, don’t force colors) */
+html, body, #root {
+  height: 100%;
+  min-height: 100%;
+}
+
+/* Design tokens: centralize common colors, spacing and radii */
+:root {
+  --bg: #f9fafb;          /* gray-50 */
+  --text: #111827;        /* gray-900 */
+  --text-weak: #374151;   /* gray-700 */
+  --card-bg: #ffffff;     /* white */
+  --border: #e5e7eb;      /* gray-200 */
+  --muted: #6b7280;       /* gray-500 */
+  --primary: #2563eb;     /* blue-600 (used for buttons) */
+  --primary-focus: #3b82f6;/* blue-500 (used for focus rings) */
+  --error: #b91c1c;
+  --error-bg: #fef2f2;
+  --error-border: #fecaca;
+  --card-radius: 16px;
+  /* spacing */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  /* font sizes */
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.25rem;
+}
+body {
+  margin: 0;
+  display: block;          /* <- was flex */
+  overflow-x: hidden;      /* prevent Plotly tester from creating horizontal scroll */
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Shared global UI utilities */
+.card {
+  background: var(--card-bg);
+  border-radius: var(--card-radius);
+  box-shadow: 0 8px 30px rgba(0,0,0,0.04);
+  padding: var(--space-md);
+}
+
+.card + .card { margin-top: var(--space-md); }
+
+.card__title { font-weight: 600; margin-bottom: 8px; }
+
+.btn {
+  border: none;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-weight: 600;
+}
+.btn--dark { background: #1f2937; color: #fff; }
+.btn--primary { background: var(--primary); color: #fff; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.error {
+  color: var(--error);
+  font-size: var(--fs-sm);
+}
+
+/* Keep link/button defaults minimal; Tailwind will style components */
+a { color: inherit; text-decoration: none; }
+button { font: inherit; }
+
+/* Tame Plotly's huge hidden tester element so it doesn't expand the page */
+#js-plotly-tester {
+  position: fixed !important;
+  left: -1px !important;
+  top: -1px !important;
+  width: 1px !important;
+  height: 1px !important;
+  pointer-events: none !important;
+  opacity: 0 !important;
+}

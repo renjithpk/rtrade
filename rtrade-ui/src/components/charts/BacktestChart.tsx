@@ -1,0 +1,144 @@
+import Plot from 'react-plotly.js';
+import { useMemo } from 'react';
+import type { OHLCVRow, Trade } from '../../features/market/types';
+import styles from './BacktestChart.module.css';
+
+export type BackTestChartProps = {
+  rows: OHLCVRow[];
+  symbol: string;
+  className?: string;
+  // When false, remove the entire volume subplot (not just bars)
+  showVolume?: boolean;
+  // Trade overlays
+  trades?: Trade[];
+  showTrades?: boolean;
+  onTradeClick?: (trade: Trade) => void;
+};
+
+export default function BacktestChart({ rows, symbol, className, showVolume = true, trades = [], showTrades = true, onTradeClick }: BackTestChartProps) {
+  const series = useMemo(() => ({
+    x: rows.map(r => r.ts),
+    o: rows.map(r => r.o),
+    h: rows.map(r => r.h),
+    l: rows.map(r => r.l),
+    c: rows.map(r => r.c),
+    v: rows.map(r => r.v),
+  }), [rows]);
+
+  const candleTrace = rows.length ? {
+    x: series.x, open: series.o, high: series.h, low: series.l, close: series.c,
+    type: 'candlestick', name: symbol,
+    increasing: { line: { color: '#26A69A' } },
+    decreasing: { line: { color: '#EF5350' } },
+    hovertemplate: `<b>${symbol}</b><br>`+
+      `Date: %{x}<br>`+
+      `O: %{open}<br>`+
+      `H: %{high}<br>`+
+      `L: %{low}<br>`+
+      `C: %{close}<extra></extra>`
+  } as any : null;
+
+  const volumeTrace = (rows.length && showVolume) ? {
+    x: series.x,
+    y: series.v,
+    type: 'bar',
+    name: 'Volume',
+    yaxis: 'y2',
+    marker: {
+      color: series.c.map((close, i) => close >= series.o[i] ? 'rgba(38,166,154,0.45)' : 'rgba(239,83,80,0.45)')
+    },
+    hovertemplate: `<b>Volume</b><br>Date: %{x}<br>Vol: %{y:,}<extra></extra>`
+  } as any : null;
+
+  // Trades: entries, exits, and connecting lines (on price axis 'y')
+  const entryMarkers = (showTrades && trades.length) ? {
+    x: trades.map(t => t.entryTs),
+    y: trades.map(t => t.entryPrice),
+    mode: 'markers',
+    type: 'scatter',
+    name: 'Entries',
+    yaxis: 'y',
+    marker: {
+      symbol: trades.map(t => t.side === 'long' ? 'triangle-up' : 'triangle-down'),
+      size: 10,
+      color: trades.map(t => t.side === 'long' ? '#00C851' : '#FF4444'),
+      line: { width: 1.5, color: '#111' }
+    },
+    customdata: trades.map(t => ({ id: t.id })),
+  hovertemplate: `<b>Entry</b><br>Date: %{x}<br>Price: %{y}<extra></extra>`
+  } as any : null;
+
+  const closedTrades = trades.filter(t => t.status === 'closed' && t.exitTs && t.exitPrice);
+  const exitMarkers = (showTrades && closedTrades.length) ? {
+    x: closedTrades.map(t => t.exitTs as string),
+    y: closedTrades.map(t => t.exitPrice as number),
+    mode: 'markers',
+    type: 'scatter',
+    name: 'Exits',
+    yaxis: 'y',
+    marker: {
+      symbol: closedTrades.map(t => t.side === 'long' ? 'triangle-down' : 'triangle-up'),
+      size: 10,
+      color: closedTrades.map(t => (t.pnl ?? 0) >= 0 ? '#00C851' : '#FF4444'),
+      line: { width: 1.5, color: '#111' }
+    },
+  hovertemplate: `<b>Exit</b><br>Date: %{x}<br>Price: %{y}<extra></extra>`
+  } as any : null;
+
+  const tradeLines = (showTrades && closedTrades.length) ? closedTrades.map(t => ({
+    x: [t.entryTs, t.exitTs!],
+    y: [t.entryPrice, t.exitPrice!],
+    mode: 'lines',
+    type: 'scatter',
+    yaxis: 'y',
+    line: { color: (t.pnl ?? 0) >= 0 ? '#00C851' : '#FF4444', width: 1.5, dash: 'dot' },
+    showlegend: false,
+    hoverinfo: 'skip'
+  })) : [];
+
+  const classNames = [styles.root, className].filter(Boolean).join(' ');
+
+  return (
+    <div className={classNames}>
+      {rows.length === 0 ? (
+        <div className={styles.placeholder}>No data</div>
+      ) : (
+        <Plot
+          data={[candleTrace, volumeTrace, entryMarkers, exitMarkers, ...tradeLines].filter(Boolean)}
+          layout={{
+            autosize: true,
+            // Leave extra space at the top so the modebar (zoom/screenshot) doesn't cover the plot
+            margin: { l: 40, r: 20, t: 48, b: 30, pad: 4 },
+            plot_bgcolor: '#181818',
+            paper_bgcolor: '#181818',
+            font: { color: '#eee' },
+            xaxis: { type: 'date', rangeslider: { visible: false }, gridcolor: '#333', linecolor: '#555' },
+            // Price panel (top)
+            yaxis: { gridcolor: '#333', linecolor: '#555', domain: (showVolume && rows.length) ? [0.28, 1] : [0, 1] },
+            // Volume panel (bottom)
+            yaxis2: (showVolume && rows.length)
+              ? { domain: [0, 0.22], fixedrange: true, gridcolor: '#333', linecolor: '#555' }
+              : { visible: false, domain: [0, 0], showgrid: false, zeroline: false, showticklabels: false } as any,
+            hovermode: 'x',
+            // Tie uirevision to showVolume so axis re-computes when toggled
+            uirevision: `bt-candle-volume-${showVolume ? 'on' : 'off'}`
+          }}
+          useResizeHandler
+          style={{ width: '100%', height: '100%' }}
+          // Force a refresh when showVolume toggles to drop any stale axis
+          revision={showVolume ? 1 : 0}
+          onClick={(ev: any) => {
+            if (!onTradeClick || !ev?.points?.length) return;
+            const p = ev.points[0];
+            if (p?.data?.name === 'Entries' && p?.customdata?.id) {
+              const trade = trades.find(t => t.id === p.customdata.id);
+              if (trade) onTradeClick(trade);
+            }
+          }}
+          config={{ displayModeBar: true, displaylogo: false }}
+        />
+      )}
+    </div>
+  );
+}
+ 

@@ -1,0 +1,112 @@
+export type Interval = "1m" | "5m" | "15m" | "1h" | "1d" | "1wk";
+
+export type Adjust = "split" | "none";
+
+export interface OHLCVRow {
+  ts: string;   // ISO timestamp
+  o: number;    // Open
+  h: number;    // High
+  l: number;    // Low
+  c: number;    // Close
+  ac: number;   // Adjusted Close
+  v: number;    // Volume
+}
+
+export interface OHLCVResponse {
+  symbol: string;
+  interval: Interval;
+  adjust: Adjust;
+  rows: OHLCVRow[];
+}
+
+// === BACKTESTING TYPES ===
+
+// Strategy templates are dynamic, discovered from backend
+export type StrategyTemplate = string;
+
+export interface StrategyParams {
+  [key: string]: unknown;
+}
+
+// Trade data
+export interface Trade {
+  id: string;
+  entryTs: string;  // ISO timestamp
+  exitTs?: string;  // ISO timestamp, optional for open trades
+  entryPrice: number;
+  exitPrice?: number;
+  size: number;
+  pnl?: number;
+  side: "long" | "short";
+  status: "open" | "closed";
+}
+
+export interface EquityPoint {
+  ts: string;      // ISO timestamp
+  equity: number;
+}
+
+// Backtest request/response types
+export interface BacktestRequest {
+  symbol: string;
+  interval: Interval;
+  adjust?: Adjust;
+  startDate: string; // ISO timestamp
+  endDate: string;   // ISO timestamp
+  strategy: {
+    template: StrategyTemplate;
+    params: StrategyParams;
+  };
+  initialCapital: number;
+  slippagePct?: number;
+  commissionPerTrade?: number;
+  // Optional timezone override for response series/trades
+  response_tz?: string;
+}
+
+export interface BacktestMetrics {
+  netProfit: number;
+  maxDrawdown: number | null;
+  winRate: number; // 0-1
+  totalTrades: number;
+  avgTrade: number;
+  winTrades: number;
+  lossTrades: number;
+  largestWin: number;
+  largestLoss: number;
+  CAGR?: number | null;
+}
+
+export interface BacktestResult {
+  trades: Trade[];
+  equitySeries: EquityPoint[];
+  metrics: BacktestMetrics;
+  summaryCsv?: string;
+  errors?: string[];
+}
+
+// Strategy discovery types
+export interface StrategyDescriptor {
+  name: string;
+  description?: string;
+  // JSON Schema for params
+  paramsSchema?: Record<string, unknown>;
+  // Optional UI schema for RJSF
+  uiSchema?: Record<string, unknown>;
+  // Optional default params shortcut
+  defaultParams?: Record<string, unknown>;
+}
+
+export interface StrategiesResponse {
+  strategies: StrategyDescriptor[];
+}
+
+// Templates (defaults) endpoint
+export interface StrategyTemplateInfo {
+  template: string;
+  params: Record<string, unknown>;
+}
+
+export interface StrategyTemplatesResponse {
+  templates: StrategyTemplateInfo[];
+}
