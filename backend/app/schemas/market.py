@@ -14,11 +14,27 @@ class OHLCVRow(BaseModel):
     ac: float | None = None
     v: int = Field(..., ge=0)
 
+class MarketSession(BaseModel):
+    start: str  # HH:MM in local exchange time
+    end: str    # HH:MM in local exchange time
+
+
+class MarketMeta(BaseModel):
+    exchange: str | None = None
+    timezone: str
+    tradingWeekdays: list[int] = Field(default_factory=lambda: [1, 2, 3, 4, 5])
+    sessionLocal: MarketSession
+    holidays: list[str] | None = None
+    nonTradingDates: list[str] | None = None
+
+
 class OHLCVResponse(BaseModel):
     symbol: str
     interval: Interval
     adjust: Adjust
     rows: list[OHLCVRow]
+    # Optional market session metadata for UI filtering
+    marketMeta: MarketMeta | None = None
 
 class Quote(BaseModel):
     symbol: str

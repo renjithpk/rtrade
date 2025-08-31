@@ -23,6 +23,7 @@
   max-width: 520px;
   border-right: 1px solid var(--border);
   background: var(--bg-secondary);
+  min-height: 0; /* allow results panel to define internal scroll */
 }
 
 .controlsContainer {
@@ -45,6 +46,8 @@
   padding: var(--space-sm);
   background: var(--chart-bg);
   min-height: 420px; /* ensure visible space for the chart */
+  /* Reserve explicit height to avoid CLS while Plotly hydrates */
+  contain: layout paint;
 }
 
 /* Equity curve panel under main chart (right column) */
@@ -54,6 +57,7 @@
   border-top: 1px solid var(--border);
   background: var(--bg-tertiary);
   min-height: 120px;
+  contain: layout paint;
 }
 
 /* Metrics Strip (single row) */
@@ -83,6 +87,7 @@
   flex-direction: column;
   padding: var(--space-sm);
   background: var(--bg-secondary);
+  min-height: 0; /* allow TradeList to fill and scroll internally */
 }
 
 /* Old metrics block removed from left panel */

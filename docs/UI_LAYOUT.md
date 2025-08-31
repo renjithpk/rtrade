@@ -1,6 +1,6 @@
-# Backtesting UI Layout — Panel Dimensions (Controls in Left Column)
+# Backtesting UI Layout — Current Implementation (Controls in Left Column)
 
-This document defines the height and width allocations for each panel in the backtesting UI design, with controls moved into the left column and no top bar.
+This document reflects the implemented Backtest UI layout as of Sep 2025. Controls live in the left column; charts and results stack on the right; no top bar.
 
 ---
 
@@ -9,8 +9,9 @@ This document defines the height and width allocations for each panel in the bac
 - Layout direction: Vertical (column), full-viewport app
 - Total height: 100vh
 - Sections:
-  1. Main Area (Two columns: Left = Controls + Results, Right = Chart)
-  2. Log Modal (Overlay)
+  1. Main Area (Two columns: Left = Controls + Results, Right = Charts + Metrics)
+  2. Params Modal (Overlay, opened from “Edit” in Strategy Params)
+  3. Optional Debug HUD (top-right) when `?debug=1`
 
 ---
 
@@ -18,63 +19,76 @@ This document defines the height and width allocations for each panel in the bac
 
 - Height: 100vh
 - Width: 100%
-- Layout: Horizontal split → Left (≈30%) and Right (≈70%)
+- Layout: Horizontal split → Left (≈40%) and Right (≈60%)
 
-### 1a. Left Column (≈30%) — Controls + Results
+### 1a. Left Column (≈40%) — Controls + Results
 
-- Width: ≈30% (flex: 1.2)
+- Flex: 1.6 (vs Right 2.4)
+- Min/Max width: min 280px, max 520px
 - Height: Full viewport height
 - Internal stack (top-to-bottom):
   - Controls Block (top)
-    - Height: auto (typically 140–200px depending on rows)
-    - Contents: Symbol selector, Interval, Adjust, Start/End dates, Quick ranges, Strategy selector, Capital, Run/Stop, etc.
+    - Height: auto
+    - Contents: Symbol selector, Interval, Adjust, Start/End dates, Quick ranges, Strategy selector, Params preview + modal editor, Capital/Costs, Run/Stop
   - Results Block (fills remaining height)
-    - Metrics cards → ≈15% of Left Column height (or ~100px)
-    - Equity curve → ≈20% of Left Column height (or ~150px)
-    - Trade List → ≈65% of Left Column height (scrollable)
+    - Trade List (scrollable)
+    - Note: Equity and Metrics are displayed on the Right column in this implementation
 
-### 1b. Right Column (≈70%) — Chart Area
+### 1b. Right Column (≈60%) — Chart + Results Stack
 
-- Width: ≈70% (flex: 3)
+- Flex: 2.4
 - Height: Full viewport height
-- Vertical split:
-  - Candlestick Chart + Overlays → ≈70%
-  - Replay Controls → ≈10%
-  - Parameter Sweep → ≈20% (≈200–250px)
-- Notes: Sweep panel is part of the Chart stack.
+- Vertical stack (approximate flex distribution):
+  - Candlestick Chart + Overlays → ≈63%
+  - Equity Curve → ≈17%
+  - Metrics Strip (single-row tiles) → ≈10%
+  - Parameter Sweep (placeholder) → ≈20%
+- Notes:
+  - Replay controls are not implemented in the current UI
+  - Volume is a subplot under the candle panel when enabled
 
 ---
 
-## 2. Log Modal (Overlay)
+## 2. Params Modal (Overlay)
 
-- Size: 70% width × 60% height of viewport
-- Behavior: Centered overlay; does not affect main layout
+- Trigger: Backtest controls → Params “Edit” button
+- Behavior: Centered overlay; form powered by JSON Schema (RJSF)
+- Actions: Reset to defaults, Cancel, Save
+
+---
+
+## 3. Optional Debug HUD
+
+- Activation: Add `?debug=1` to the page URL
+- Position: Fixed, top-right; shows current filters, row counts, and error snippets
 
 ---
 
 ## Summary (Relative Distribution)
 
 - Main Area only (no top bar)
-- Left Column (≈30%): Controls (top) + Results (Metrics 15%, Equity 20%, Trade List 65% of column height)
-- Right Column (≈70%): Chart stack (Candles 70%, Replay 10%, Sweep 20%)
+- Left Column (≈40%): Controls (top) + Results (Trade List)
+- Right Column (≈60%): Chart stack (Candles ~63%, Equity ~17%, Metrics ~10%, Sweep ~20%)
 
 ---
 
-## Text-Based Layout Diagram (30:70, Controls in Left Column)
+## Text-Based Layout Diagram (40:60, Controls in Left Column)
 
 ```text
 +-------------------------------------------------------------------+
 |                           Main Area (100vh)                       |
 +------------------------------+------------------------------------+
-| Left (30%): Controls+Results | Right (70%): Chart Stack           |
+| Left (40%): Controls+Results | Right (60%): Charts + Results      |
 | +--------------------------+ | +-------------------------------+  |
-| | Controls (top of left).  | | | Candlestick Chart + Overlays  |  |
-| +--------------------------+ | | (~70%)                        |  |
+| | Controls (top of left).  | | | Candlestick Chart + Volume    |  |
+| +--------------------------+ | | (~63%)                        |  |
 | | Results (remaining)      | | +-------------------------------+  |
-| | + Metrics (~15%)         | | | Replay (~10%)                 |  |
-| | + Equity (~20%)          | | +-------------------------------+  |
-| | + Trade List (~65%)      | | | Sweep (~20%)                  |  |
-| |   (scrollable)           | | +-------------------------------+  |
+| | + Trade List (scroll)    | | | Equity Curve (~17%)           |  |
+| |                          | | +-------------------------------+  |
+| |                          | | | Metrics Strip (~10%)          |  |
+| |                          | | +-------------------------------+  |
+| |                          | | | Sweep Placeholder (~20%)      |  |
+| |                          | | +-------------------------------+  |
 +------------------------------+------------------------------------+
 ```
 
@@ -82,5 +96,6 @@ This document defines the height and width allocations for each panel in the bac
 
 Notes:
 
-- Controls have been removed from the top bar and integrated into the Left column.
-- If needed, the Controls block can be made sticky within the Left column (position: sticky; top: 0) while the Results Block scrolls.
+- Controls are not sticky in the current build; the entire left column scrolls. This can be changed later with `position: sticky` if needed.
+- Replay controls were part of the earlier design but are not present now.
+- Equity and metrics have been moved to the right to keep the left column focused on inputs and the trade list.

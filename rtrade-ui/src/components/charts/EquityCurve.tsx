@@ -1,4 +1,4 @@
-import Plot from 'react-plotly.js';
+import LazyPlot from './LazyPlot';
 import { useMemo } from 'react';
 import type { EquityPoint } from '../../features/market/types';
 
@@ -26,7 +26,7 @@ export default function EquityCurve({
   }
 
   return (
-    <Plot
+  <LazyPlot
       data={[{
         x: data.x,
         y: data.y,

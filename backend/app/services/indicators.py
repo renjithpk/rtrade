@@ -1,0 +1,308 @@
+from __future__ import annotations
+
+from typing import Tuple, Any
+import inspect
+
+from app.schemas.indicators import (
+    OHLCVRow,
+    IndicatorInstance,
+    IndicatorLine,
+    IndicatorResult,
+    IndicatorsComputeResponse,
+    ErrorItem,
+)
+
+import pandas as _pd  # type: ignore
+import pandas_ta as _ta  # type: ignore
+
+
+def _sma(closes: list[float], period: int) -> list[float | None]:
+    s = _pd.Series(closes, dtype=float)
+    y = _ta.sma(s, length=period)
+    return [None if _pd.isna(v) else float(v) for v in y.tolist()]
+
+
+def _ema(closes: list[float], period: int) -> list[float | None]:
+    s = _pd.Series(closes, dtype=float)
+    y = _ta.ema(s, length=period)
+    return [None if _pd.isna(v) else float(v) for v in y.tolist()]
+
+
+def _bollinger(closes: list[float], period: int, mult: float) -> Tuple[list[float | None], list[float | None], list[float | None]]:
+    s = _pd.Series(closes, dtype=float)
+    bb = _ta.bbands(s, length=period, std=mult)
+    if bb is None or bb.empty:
+        n = len(closes)
+        return [None] * n, [None] * n, [None] * n
+    low = bb.get(bb.columns[0])
+    mid = bb.get(bb.columns[1])
+    up = bb.get(bb.columns[2])
+    tolist = lambda ser: [None if _pd.isna(v) else float(v) for v in ser.tolist()]
+    return tolist(mid), tolist(up), tolist(low)
+
+
+def _pick_price(rows: list[OHLCVRow], price_field: str | None) -> list[float]:
+    # default to close; allow "ac" when present
+    if price_field == "ac":
+        return [float(r.ac if r.ac is not None else r.c) for r in rows]
+    return [float(r.c) for r in rows]
+
+
+_REGISTRY: dict[str, dict[str, Any]] = {
+    # overlays
+    "sma": {"fn": "sma", "mode": "series", "kind": "overlay", "yAxis": "price"},
+    "ema": {"fn": "ema", "mode": "series", "kind": "overlay", "yAxis": "price"},
+    "bb": {"fn": "bbands", "mode": "series", "kind": "overlay", "yAxis": "price"},
+    "atr": {"fn": "atr", "mode": "hlc", "kind": "overlay", "yAxis": "price"},
+    "vwap": {"fn": "vwap", "mode": "hlcv", "kind": "overlay", "yAxis": "price"},
+    "kc": {"fn": "kc", "mode": "hlc", "kind": "overlay", "yAxis": "price"},
+    "supertrend": {"fn": "supertrend", "mode": "hlc", "kind": "overlay", "yAxis": "price"},
+    # oscillators
+    "rsi": {"fn": "rsi", "mode": "series", "kind": "oscillator", "yAxis": "separate"},
+    "macd": {"fn": "macd", "mode": "series", "kind": "oscillator", "yAxis": "separate"},
+    "adx": {"fn": "adx", "mode": "hlc", "kind": "oscillator", "yAxis": "separate"},
+    "stoch": {"fn": "stoch", "mode": "hlc", "kind": "oscillator", "yAxis": "separate"},
+    "cci": {"fn": "cci", "mode": "hlc", "kind": "oscillator", "yAxis": "separate"},
+    # more overlays
+    "wma": {"fn": "wma", "mode": "series", "kind": "overlay", "yAxis": "price"},
+    "hma": {"fn": "hma", "mode": "series", "kind": "overlay", "yAxis": "price"},
+    "tema": {"fn": "tema", "mode": "series", "kind": "overlay", "yAxis": "price"},
+    "vwma": {"fn": "vwma", "mode": "series", "kind": "overlay", "yAxis": "price"},
+    # momentum/oscillators
+    "willr": {"fn": "willr", "mode": "hlc", "kind": "oscillator", "yAxis": "separate"},
+    "mfi": {"fn": "mfi", "mode": "hlcv", "kind": "oscillator", "yAxis": "separate"},
+    "obv": {"fn": "obv", "mode": "series", "kind": "oscillator", "yAxis": "separate"},
+    "roc": {"fn": "roc", "mode": "series", "kind": "oscillator", "yAxis": "separate"},
+}
+
+
+def _build_df(rows: list[OHLCVRow]) -> tuple[_pd.DataFrame, list[Any]]:
+    data = {
+        "open": [float(r.o) for r in rows],
+        "high": [float(r.h) for r in rows],
+        "low": [float(r.l) for r in rows],
+        "close": [float(r.c) for r in rows],
+        "volume": [float(r.v) if r.v is not None else float("nan") for r in rows],
+    }
+    df = _pd.DataFrame(data)
+    x = [r.ts for r in rows]
+    return df, x
+
+
+def _translate_params(params: dict[str, Any]) -> dict[str, Any]:
+    out = dict(params or {})
+    if "period" in out and "length" not in out:
+        out["length"] = out.pop("period")
+    if "mult" in out and "std" not in out:
+        out["std"] = out.pop("mult")
+    if "mult" in out and "scalar" not in out:  # for Keltner Channels
+        out.setdefault("scalar", out["mult"])  # harmless if unused
+    if "multiplier" in out and "mult" not in out:
+        out.setdefault("mult", out["multiplier"])  # supertrend alias
+    out.pop("priceField", None)  # handled separately
+    return out
+
+
+def _call_ta(fn_name: str, mode: str, df: _pd.DataFrame, close_series: _pd.Series, params: dict[str, Any]):
+    fn = getattr(_ta, fn_name, None)
+    if fn is None:
+        raise ValueError(f"Indicator function not found: {fn_name}")
+    sig = inspect.signature(fn)
+    kwargs: dict[str, Any] = {}
+    # wire series inputs if function expects them
+    if "close" in sig.parameters:
+        kwargs["close"] = close_series
+    if "high" in sig.parameters:
+        kwargs["high"] = df["high"]
+    if "low" in sig.parameters:
+        kwargs["low"] = df["low"]
+    if "open_" in sig.parameters:
+        kwargs["open_"] = df["open"]
+    if "volume" in sig.parameters:
+        kwargs["volume"] = df["volume"]
+    # user params
+    kwargs.update(params)
+    return fn(**kwargs)
+
+
+def _series_from_rows(rows: list[OHLCVRow], price_field: str) -> _pd.Series:
+    closes = _pick_price(rows, price_field)
+    return _pd.Series(closes, dtype=float)
+
+
+def compute_indicator_registry(df: _pd.DataFrame, x: list[Any], rows: list[OHLCVRow], inst: IndicatorInstance) -> tuple[IndicatorResult | None, ErrorItem | None]:
+    cfg = _REGISTRY.get(inst.id)
+    if not cfg:
+        return None, ErrorItem(key=inst.key, code="unknown_indicator", message=f"Unknown indicator id: {inst.id}")
+
+    price_field = str(inst.params.get("priceField", "c")).lower() if isinstance(inst.params, dict) else "c"
+    close_series = _series_from_rows(rows, price_field)
+    params = _translate_params(inst.params if isinstance(inst.params, dict) else {})
+
+    try:
+        res = _call_ta(cfg["fn"], cfg.get("mode", "series"), df, close_series, params)
+        lines: list[IndicatorLine] = []
+        if res is None:
+            res = _pd.Series([float("nan")] * len(x))
+        if isinstance(res, _pd.Series):
+            y = [None if _pd.isna(v) else float(v) for v in res.tolist()]
+            name = f"{inst.id.upper()} {params.get('length') or params.get('fast') or ''}".strip()
+            lines.append(IndicatorLine(name=name, y=y, color=inst.style.color if inst.style else None, dash=inst.style.dash if inst.style else None, width=inst.style.width if inst.style else None))
+        else:
+            # DataFrame: one line per column
+            for col in res.columns:
+                ser = res[col]
+                y = [None if _pd.isna(v) else float(v) for v in ser.tolist()]
+                lines.append(IndicatorLine(name=str(col), y=y))
+
+        result = IndicatorResult(
+            id=inst.id,
+            params={**inst.params, "priceField": price_field} if isinstance(inst.params, dict) else {"priceField": price_field},
+            kind=cfg.get("kind", "overlay"),
+            yAxis=cfg.get("yAxis", "price"),
+            x=x,
+            lines=lines,
+        )
+        return result, None
+    except Exception as e:
+        return None, ErrorItem(key=inst.key, code="invalid_params", message=str(e))
+
+
+def compute(rows: list[OHLCVRow], instances: list[IndicatorInstance]) -> IndicatorsComputeResponse:
+    df, x = _build_df(rows)
+    out: dict[str, IndicatorResult] = {}
+    errors: list[ErrorItem] = []
+    for inst in instances:
+        res, err = compute_indicator_registry(df, x, rows, inst)
+        if res:
+            out[inst.key] = res
+        if err:
+            errors.append(err)
+    return IndicatorsComputeResponse(indicators=out, errors=errors or None)
+
+
+def get_catalog() -> dict:
+    """Return a compact catalog of built-in indicators and their param schemas."""
+    catalog = {
+        "catalogVersion": "2",
+        "indicators": []
+    }
+    add = catalog["indicators"].append
+
+    def sch(title: str, props: dict, required: list[str] | None = None, defaults: dict | None = None, kind: str = "overlay", yAxis: str = "price", lines: int = 1, id: str = "", name: str = ""):
+        add({
+            "id": id,
+            "name": name or title,
+            "kind": kind,
+            "yAxis": yAxis,
+            "lines": lines,
+            "defaults": defaults or {},
+            "paramsSchema": {"type": "object", "required": required or [], "properties": props},
+        })
+
+    # overlays
+    sch(
+        id="sma", name="Simple Moving Average", title="SMA",
+        props={"period": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 20}, "priceField": {"type": "string", "enum": ["c", "ac"], "default": "c"}},
+        required=["period"], defaults={"period": 20, "priceField": "c"}, lines=1
+    )
+    sch(
+        id="ema", name="Exponential Moving Average", title="EMA",
+        props={"period": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 20}, "priceField": {"type": "string", "enum": ["c", "ac"], "default": "c"}},
+        required=["period"], defaults={"period": 20, "priceField": "c"}, lines=1
+    )
+    sch(
+        id="bb", name="Bollinger Bands", title="BB",
+        props={"period": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 20}, "mult": {"type": "number", "minimum": 0, "maximum": 10, "default": 2}, "priceField": {"type": "string", "enum": ["c", "ac"], "default": "c"}},
+        required=["period", "mult"], defaults={"period": 20, "mult": 2, "priceField": "c"}, lines=3
+    )
+    sch(
+        id="atr", name="Average True Range", title="ATR",
+        props={"period": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 14}},
+        required=["period"], defaults={"period": 14}, lines=1
+    )
+    sch(
+        id="kc", name="Keltner Channels", title="KC",
+        props={"period": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 20}, "mult": {"type": "number", "minimum": 0, "maximum": 10, "default": 2}},
+        required=["period", "mult"], defaults={"period": 20, "mult": 2}, lines=3
+    )
+    sch(
+        id="supertrend", name="Supertrend", title="Supertrend",
+        props={"period": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 10}, "mult": {"type": "number", "minimum": 0, "maximum": 10, "default": 3}},
+        required=["period", "mult"], defaults={"period": 10, "mult": 3}, lines=2
+    )
+    sch(
+        id="vwap", name="VWAP", title="VWAP",
+        props={}, required=[], defaults={}, lines=1
+    )
+
+    sch(
+        id="wma", name="Weighted Moving Average", title="WMA",
+        props={"period": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 20}, "priceField": {"type": "string", "enum": ["c", "ac"], "default": "c"}},
+        required=["period"], defaults={"period": 20, "priceField": "c"}, lines=1
+    )
+    sch(
+        id="hma", name="Hull Moving Average", title="HMA",
+        props={"period": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 20}, "priceField": {"type": "string", "enum": ["c", "ac"], "default": "c"}},
+        required=["period"], defaults={"period": 20, "priceField": "c"}, lines=1
+    )
+    sch(
+        id="tema", name="Triple EMA (TEMA)", title="TEMA",
+        props={"period": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 20}, "priceField": {"type": "string", "enum": ["c", "ac"], "default": "c"}},
+        required=["period"], defaults={"period": 20, "priceField": "c"}, lines=1
+    )
+    sch(
+        id="vwma", name="Volume-Weighted MA", title="VWMA",
+        props={"period": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 20}, "priceField": {"type": "string", "enum": ["c", "ac"], "default": "c"}},
+        required=["period"], defaults={"period": 20, "priceField": "c"}, lines=1
+    )
+
+    # oscillators
+    sch(
+        id="rsi", name="Relative Strength Index", title="RSI",
+        props={"period": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 14}, "priceField": {"type": "string", "enum": ["c", "ac"], "default": "c"}},
+        required=["period"], defaults={"period": 14, "priceField": "c"}, kind="oscillator", yAxis="separate", lines=1
+    )
+    sch(
+        id="macd", name="MACD", title="MACD",
+        props={"fast": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 12}, "slow": {"type": "integer", "minimum": 2, "maximum": 10000, "default": 26}, "signal": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 9}, "priceField": {"type": "string", "enum": ["c", "ac"], "default": "c"}},
+        required=["fast", "slow", "signal"], defaults={"fast": 12, "slow": 26, "signal": 9, "priceField": "c"}, kind="oscillator", yAxis="separate", lines=3
+    )
+    sch(
+        id="adx", name="ADX", title="ADX",
+        props={"period": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 14}},
+        required=["period"], defaults={"period": 14}, kind="oscillator", yAxis="separate", lines=1
+    )
+    sch(
+        id="stoch", name="Stochastic", title="Stochastic",
+        props={"k": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 14}, "d": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 3}, "smooth_k": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 3}},
+        required=["k"], defaults={"k": 14, "d": 3, "smooth_k": 3}, kind="oscillator", yAxis="separate", lines=2
+    )
+    sch(
+        id="cci", name="CCI", title="CCI",
+        props={"period": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 20}},
+        required=["period"], defaults={"period": 20}, kind="oscillator", yAxis="separate", lines=1
+    )
+
+    sch(
+        id="willr", name="Williams %R", title="WILLR",
+        props={"period": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 14}},
+        required=["period"], defaults={"period": 14}, kind="oscillator", yAxis="separate", lines=1
+    )
+    sch(
+        id="mfi", name="Money Flow Index", title="MFI",
+        props={"period": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 14}},
+        required=["period"], defaults={"period": 14}, kind="oscillator", yAxis="separate", lines=1
+    )
+    sch(
+        id="obv", name="On Balance Volume", title="OBV",
+        props={"priceField": {"type": "string", "enum": ["c", "ac"], "default": "c"}},
+        required=[], defaults={"priceField": "c"}, kind="oscillator", yAxis="separate", lines=1
+    )
+    sch(
+        id="roc", name="Rate of Change", title="ROC",
+        props={"period": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 12}, "priceField": {"type": "string", "enum": ["c", "ac"], "default": "c"}},
+        required=["period"], defaults={"period": 12, "priceField": "c"}, kind="oscillator", yAxis="separate", lines=1
+    )
+
+    return catalog

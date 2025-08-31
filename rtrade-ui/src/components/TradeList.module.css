@@ -1,0 +1,64 @@
+/* TradeList - aligns with global tokens */
+.root {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--bg-elevated);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 6px 8px;
+  background: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border);
+}
+.sortLabel { font-size: 11px; color: var(--text-weak); }
+.select {
+  background: var(--bg-elevated);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-size: 11px;
+}
+.iconBtn {
+  margin-left: 4px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.count { margin-left: auto; font-size: 11px; color: var(--text-muted); }
+
+.listWrap { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 8px; min-height: 0; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+  align-items: start;
+}
+
+.card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 6px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+}
+.cardHeader { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+.headerTs { font-weight: 600; font-size: 11px; color: var(--text); }
+.headerStatus { margin-left: auto; font-size: 10px; text-transform: capitalize; color: var(--text-weak); }
+.fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; font-size: 11px; line-height: 1.15; }
+.empty { grid-column: 1 / -1; color: var(--text-muted); padding: 10px; }
+
+.fieldLabel { color: var(--text-weak); font-size: 10px; line-height: 1.1; }
+.fieldValue { color: var(--text); font-size: 11px; line-height: 1.1; }
+.right { text-align: right; }

@@ -1,0 +1,5 @@
+PYTHONPATH=/Users/renjithkrishnan/src/trade/rtrade/backend \
+npx @modelcontextprotocol/inspector \
+/Users/renjithkrishnan/src/trade/rtrade/backend/.venv/bin/python \
+mcp/rtrade_mcp.py
+

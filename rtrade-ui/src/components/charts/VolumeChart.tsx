@@ -1,4 +1,4 @@
-import Plot from "react-plotly.js";
+import LazyPlot from "./LazyPlot";
 import type { OHLCVRow } from "../../features/market/types";
 import styles from "./VolumeChart.module.css";
 
@@ -11,7 +11,7 @@ export default function VolumeChart({ rows, name, className }: { rows: OHLCVRow[
 
   return (
     <div className={rootClass}>
-      <Plot
+  <LazyPlot
         data={trace}
         layout={{
           autosize: true,

@@ -12,11 +12,22 @@ export interface OHLCVRow {
   v: number;    // Volume
 }
 
+// Market session metadata (optional, additive per backend design doc)
+export interface MarketMeta {
+  exchange?: string;
+  timezone: string; // IANA tz, matches response_tz
+  tradingWeekdays?: number[]; // ISO 1..7 (Mon..Sun)
+  sessionLocal?: { start: string; end: string }; // HH:MM in local time
+  holidays?: string[]; // YYYY-MM-DD
+  nonTradingDates?: string[]; // YYYY-MM-DD
+}
+
 export interface OHLCVResponse {
   symbol: string;
   interval: Interval;
   adjust: Adjust;
   rows: OHLCVRow[];
+  marketMeta?: MarketMeta;
 }
 
 // === BACKTESTING TYPES ===

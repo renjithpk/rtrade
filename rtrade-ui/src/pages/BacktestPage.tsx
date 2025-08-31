@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import styles from "./BacktestPage.module.css";
 import BacktestControls, { 
   type QuickRange
@@ -13,10 +14,14 @@ import type {
   StrategyParams 
 } from "../features/market/types";
 import { useBacktest, useOHLCV, useStrategies } from "../features/market/hooks";
+import { fetchStrategyTemplates, fetchStrategies as fetchStrategiesApi } from "../features/market/api";
 import { DEFAULT_TIMEZONE } from "../lib/config";
 import logger from "../lib/logger";
+import { useQueryState, stringCodec, dateCodec } from "../lib/useQueryState";
 // import { runBacktest } from "../features/market/api";
 import TradeList from "../components/TradeList";
+import { getIndicatorsCatalog } from "../lib/indicators.registry";
+import type { IndicatorDefinition, IndicatorInstance, IndicatorResult } from "../lib/indicators.types";
 
 // Dummy child component for Parameter Sweep
 function DummyParameterSweep() {
@@ -29,7 +34,7 @@ function DummyParameterSweep() {
 }
 
 export default function BacktestPage() {
-  const log = logger.ns("BacktestPage");
+  const log = useMemo(() => logger.ns("BacktestPage"), []);
   // Show HUD only when explicitly requested via query param ?debug=1
   const showDebugHud = useMemo(() => {
     if (typeof window === 'undefined') return false;
@@ -40,17 +45,29 @@ export default function BacktestPage() {
     }
   }, []);
   // Backtest state
-  const [symbol, setSymbol] = useState("AAPL");
-  const [interval, setInterval] = useState<Interval>("1d");
-  const [adjust, setAdjust] = useState<Adjust>("split");
-  const [startDate, setStartDate] = useState<Date | null>(new Date("2024-01-01"));
-  const [endDate, setEndDate] = useState<Date | null>(new Date("2024-12-31"));
+  const [symbol, setSymbol] = useQueryState("symbol", "HDFCBANK.BO", stringCodec("HDFCBANK.BO"));
+  const [intervalParam, setIntervalParam] = useQueryState("interval", "1d", stringCodec("1d"));
+  const interval = intervalParam as Interval;
+  const setInterval = (v: Interval) => setIntervalParam(v);
+  const [adjustParam, setAdjustParam] = useQueryState("adjust", "split", stringCodec("split"));
+  const adjust = adjustParam as Adjust;
+  const setAdjust = (v: Adjust) => setAdjustParam(v);
+  const [startQ, setStartQ] = useQueryState<Date | undefined>("start", undefined, dateCodec());
+  const [endQ, setEndQ] = useQueryState<Date | undefined>("end", undefined, dateCodec());
+  const startDate: Date | null = startQ ?? null;
+  const endDate: Date | null = endQ ?? null;
+  const setStartDate = (d: Date | null) => setStartQ(d ?? undefined);
+  const setEndDate = (d: Date | null) => setEndQ(d ?? undefined);
+  const [search] = useSearchParams();
   const [strategyTemplate, setStrategyTemplate] = useState<StrategyTemplate>("");
   const [strategyParams, setStrategyParams] = useState<StrategyParams>({});
   const [initialCapital, setInitialCapital] = useState(100000);
   const [slippagePct, setSlippagePct] = useState(0.05);
   const [commissionPerTrade, setCommissionPerTrade] = useState(1.0);
   const [error, setError] = useState<string | null>(null);
+  const [indicatorCatalog, setIndicatorCatalog] = useState<IndicatorDefinition[]>([]);
+  const [indicatorInstances, setIndicatorInstances] = useState<IndicatorInstance[]>([]);
+  const [indicatorResults, setIndicatorResults] = useState<Record<string, IndicatorResult>>({});
 
   // Chart data state
   const [chartData, setChartData] = useState<OHLCVRow[]>([]);
@@ -58,6 +75,7 @@ export default function BacktestPage() {
   const { run: runBt, cancel: cancelBt, isRunning, error: btError, trades, equitySeries, metrics } = useBacktest();
   const [showTrades] = useState(true);
   const [showVolume] = useState(true);
+  const [hideOffSession, setHideOffSession] = useState(true);
 
   const intervals: Interval[] = ["1m", "5m", "15m", "1h", "1d", "1wk"];
   const { strategies, error: stratError } = useStrategies();
@@ -67,9 +85,65 @@ export default function BacktestPage() {
   const strategyDescriptions = useMemo(() => Object.fromEntries(strategies.map(s => [s.name, s.description || undefined])), [strategies]) as Record<string, string | undefined>;
   const strategyDefaults = useMemo(() => Object.fromEntries(strategies.map(s => [s.name, s.defaultParams || {}])) as Record<string, unknown>, [strategies]);
 
+    // Canonicalize URL on first render: if a param is missing, write the default once (replaceState).
+  const [hasCanonicalizedUrl, setHasCanonicalizedUrl] = useState(false);
+  useEffect(() => {
+    if (hasCanonicalizedUrl) return; // Only run once
+    
+    try {
+      const needsSymbol = !search.has("symbol");
+      const needsInterval = !search.has("interval");
+      const needsAdjust = !search.has("adjust");
+      const needsStart = !search.has("start");
+      const needsEnd = !search.has("end");
+
+      log.debug("canonicalization check", { needsSymbol, needsInterval, needsAdjust, needsStart, needsEnd });
+
+      let wroteAny = false;
+      if (needsSymbol) { 
+        log.debug("writing default symbol");
+        setSymbol(symbol); 
+        wroteAny = true; 
+      }
+      if (needsInterval) { 
+        log.debug("writing default interval");
+        setInterval(interval as Interval); 
+        wroteAny = true; 
+      }
+      if (needsAdjust) { 
+        log.debug("writing default adjust");
+        setAdjust(adjust as Adjust); 
+        wroteAny = true; 
+      }
+      if (needsStart && needsEnd) {
+        log.debug("writing default dates");
+        const now = new Date();
+        const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 6, now.getDate());
+        setStartQ(sixMonthsAgo);
+        setEndQ(now);
+        wroteAny = true;
+      }
+      
+      log.debug("canonicalization result", { wroteAny });
+      setHasCanonicalizedUrl(true); // Mark as done
+    } catch (e) { 
+      log.error("canonicalization error", e);
+      setHasCanonicalizedUrl(true); // Still mark as done to avoid infinite retries
+    }
+  }, [hasCanonicalizedUrl, search, symbol, interval, adjust, setSymbol, setInterval, setAdjust, setStartQ, setEndQ, log]);
+
   // Initialize template and params from first strategy when loaded
   // Load from localStorage on mount
   useEffect(() => {
+    (async () => {
+      try { setIndicatorCatalog(await getIndicatorsCatalog()); } catch {}
+    })();
+    // Prefetch strategies/templates ASAP to avoid late layout changes in the controls
+    (async () => {
+      try {
+        await Promise.allSettled([fetchStrategiesApi(), fetchStrategyTemplates()]);
+      } catch {}
+    })();
     try {
       const savedTpl = localStorage.getItem('bt.strategyTemplate');
       const savedParams = localStorage.getItem('bt.strategyParams');
@@ -213,22 +287,29 @@ export default function BacktestPage() {
   // Build OHLCV params similar to MarketPage (interval-aware dates, tz)
   const isIntraday = (i: Interval) => /m$|h$/.test(i);
   const fmt = (d: Date | null) => d ? `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}` : undefined;
+  
+  // Create stable default dates to avoid breaking memoization
+  const defaultStartDate = useMemo(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth() - 6, now.getDate());
+  }, []);
+  
+  const defaultEndDate = useMemo(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  }, []);
+
   const ohlcvOpts = useMemo(() => {
-    // Provide a sane default window when dates are not set (~6 months)
-    let s = startDate, e = endDate;
-    if (!s && !e) {
-      const now = new Date();
-      e = now;
-      s = new Date(now.getFullYear(), now.getMonth() - 6, now.getDate());
-    }
+    // Use the actual dates if set, otherwise use stable defaults
+    const s = startDate || (endDate ? null : defaultStartDate);
+    const e = endDate || (startDate ? null : defaultEndDate);
+    
     const startStr = s ? (isIntraday(interval) ? s.toISOString() : fmt(s)) : undefined;
     const endStr = e ? (isIntraday(interval) ? e.toISOString() : fmt(e)) : undefined;
-  const opts = { interval, adjust, start: startStr, end: endStr, response_tz: DEFAULT_TIMEZONE };
-  log.debug("ohlcvOpts", { symbol, ...opts });
-  return opts;
-  }, [interval, adjust, startDate, endDate]);
-
-  const { data: ohlcv, error: ohlcvError } = useOHLCV(symbol, ohlcvOpts);
+    const opts = { interval, adjust, start: startStr, end: endStr, response_tz: DEFAULT_TIMEZONE };
+    log.debug("ohlcvOpts computed", { symbol, ...opts, startDate: startDate?.toISOString(), endDate: endDate?.toISOString() });
+    return opts;
+  }, [interval, adjust, startDate, endDate, defaultStartDate, defaultEndDate, log]);  const { data: ohlcv, error: ohlcvError } = useOHLCV(symbol, ohlcvOpts);
 
   useEffect(() => {
     log.debug("ohlcv result", { rows: ohlcv?.rows?.length ?? 0, error: ohlcvError });
@@ -307,6 +388,10 @@ export default function BacktestPage() {
               slippagePct={slippagePct}
               commissionPerTrade={commissionPerTrade}
               intervals={intervals}
+              indicatorCatalog={indicatorCatalog}
+              indicatorInstances={indicatorInstances}
+              indicatorResults={indicatorResults}
+              onIndicatorsChange={setIndicatorInstances}
               onSymbolChange={setSymbol}
               onIntervalChange={setInterval}
               onAdjustChange={setAdjust}
@@ -323,14 +408,16 @@ export default function BacktestPage() {
               isRunning={isRunning}
               error={error}
             />
+            <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <input id="hideOffSession" type="checkbox" checked={hideOffSession} onChange={e => setHideOffSession(e.target.checked)} />
+              <label htmlFor="hideOffSession" style={{ userSelect: 'none' }}>Hide off-session time (intraday)</label>
+            </div>
           </div>
 
           {/* Results Panel (fills remaining in left column) */}
           <div className={styles.resultsPanel}>
             <div className={styles.tradeList}>
-              <div style={{ marginTop: 5, height: '100%', marginBottom: 5 }}>
-                <TradeList trades={trades} onRowClick={() => { /* TODO: open modal */ }} />
-              </div>
+              <TradeList trades={trades} onRowClick={() => { /* TODO: open modal */ }} />
             </div>
           </div>
         </div>
@@ -341,9 +428,14 @@ export default function BacktestPage() {
             <BacktestChart
               rows={chartData}
               symbol={symbol}
+              interval={interval}
+              marketMeta={ohlcv?.marketMeta as any}
+              hideOffSession={hideOffSession}
               showVolume={showVolume}
               trades={trades}
               showTrades={showTrades}
+              indicatorInstances={indicatorInstances}
+              onIndicatorsComputed={setIndicatorResults}
               onTradeClick={() => { /* TODO: open trade details */ }}
             />
           </div>

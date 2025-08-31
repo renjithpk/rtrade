@@ -11,9 +11,9 @@ class StrategyCommonParams(BaseModel):
 
 class SMACrossParams(StrategyCommonParams):
     symbol: str
-    cash: float = Field(100000, ge=0)
-    fast: int = Field(10, ge=1)
-    slow: int = Field(30, ge=2)
+    cash: float = Field(100000, ge=0, description="Starting capital")
+    fast: int = Field(10, ge=1, description="Fast SMA length")
+    slow: int = Field(30, ge=2, description="Slow SMA length")
     start: datetime | None = None
     end: datetime | None = None
     interval: Interval = Interval.d1

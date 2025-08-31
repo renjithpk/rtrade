@@ -22,8 +22,9 @@ def get_ohlcv(
     svc: MarketDataService = Depends(get_market_service),
 ):
     try:
-        # validate response_tz early
-        _ = parse_tz(response_tz)
+        # validate response_tz early unless using special value to align with exchange tz
+        if not (isinstance(response_tz, str) and response_tz.lower() in {"exchange", "market"}):
+            _ = parse_tz(response_tz)
         logger.debug(f"Cache miss for {symbol} {interval.value} ({start} \u2192 {end}), fetching from provider, response_tz={response_tz}")
         return svc.ohlcv(symbol, interval, start, end, adjust, response_tz=response_tz)
     except Exception as e:

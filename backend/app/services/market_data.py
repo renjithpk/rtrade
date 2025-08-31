@@ -1,6 +1,6 @@
 # app/services/market_data.py
-from datetime import datetime
-from app.schemas.market import Interval, Adjust, OHLCVResponse, OHLCVRow, Quote
+from datetime import datetime, timezone
+from app.schemas.market import Interval, Adjust, OHLCVResponse, OHLCVRow, Quote, MarketMeta, MarketSession
 from app.providers.base import MarketDataProvider
 from app.services.storage import parquet_cache  # <-- now exists
 import logging
@@ -85,6 +85,12 @@ class MarketDataService:
         # canonicalize start/end to UTC ISO for cache key to avoid duplicates from different tz formats
         from app.core.timezone import to_utc_iso, parse_tz
 
+        # Allow special value to align timestamps to the exchange's local timezone
+        effective_response_tz = response_tz
+        if isinstance(response_tz, str) and response_tz.lower() in {"exchange", "market"}:
+            exch = self._infer_exchange(symbol)
+            effective_response_tz = self._exchange_timezone(exch)
+
         utc_start = to_utc_iso(start)
         utc_end = to_utc_iso(end)
         # include provider class name in cache key to avoid collisions when switching providers via header
@@ -99,16 +105,19 @@ class MarketDataService:
                 rows = [OHLCVRow(**r) for r in cached]
                 # convert timestamps to response_tz if needed
                 try:
-                    tzinfo = parse_tz(response_tz)
+                    tzinfo = parse_tz(effective_response_tz)
                 except Exception:
                     tzinfo = None
                 if tzinfo is not None:
                     for r in rows:
+                        # Normalize naive timestamps as UTC before converting
                         if r.ts.tzinfo is None:
-                            r.ts = r.ts.replace(tzinfo=None)
+                            r.ts = r.ts.replace(tzinfo=timezone.utc)
                         r.ts = r.ts.astimezone(tzinfo)
 
-                return OHLCVResponse(symbol=symbol, interval=interval, adjust=adjust, rows=rows)
+                # Attach market metadata
+                meta = self._build_market_meta(symbol, interval, rows, response_tz)
+                return OHLCVResponse(symbol=symbol, interval=interval, adjust=adjust, rows=rows, marketMeta=meta)
 
             logger.info(f"[MarketDataService] Cache miss for {symbol} {interval.value} ({start}→{end}), calling provider")
             resp: OHLCVResponse = self.p.ohlcv(symbol, interval, start, end, adjust)
@@ -123,20 +132,115 @@ class MarketDataService:
 
             # convert filtered rows' timestamps to response_tz before returning
             try:
-                tzinfo = parse_tz(response_tz)
+                tzinfo = parse_tz(effective_response_tz)
             except Exception:
                 tzinfo = None
             if tzinfo is not None:
                 for r in filtered:
+                    # Normalize naive timestamps as UTC before converting
                     if r.ts.tzinfo is None:
-                        r.ts = r.ts.replace(tzinfo=None)
+                        r.ts = r.ts.replace(tzinfo=timezone.utc)
                     r.ts = r.ts.astimezone(tzinfo)
 
-            return OHLCVResponse(symbol=symbol, interval=interval, adjust=adjust, rows=filtered)
+            meta = self._build_market_meta(symbol, interval, filtered, response_tz)
+            return OHLCVResponse(symbol=symbol, interval=interval, adjust=adjust, rows=filtered, marketMeta=meta)
 
         except Exception as e:
             logger.exception(f"[MarketDataService] Error in ohlcv for {symbol}: {e}")
             raise
+
+    def _infer_exchange(self, symbol: str) -> str | None:
+        s = symbol.upper()
+        if s.endswith(".NS"):
+            return "NSE"
+        if s.endswith(".BO") or s.endswith(".BSE"):
+            return "BSE"
+        # Heuristic: plain alphabetic US tickers (e.g., AAPL, MSFT) -> US
+        if s.isalpha():
+            return "US"
+        return None
+
+    def _default_session_for_exchange(self, exchange: str | None) -> MarketSession:
+        # Defaults: NSE/BSE hours; generic fallback 09:30-16:00
+        if exchange in ("NSE", "BSE"):
+            return MarketSession(start="09:15", end="15:30")
+        # US RTH
+        if exchange == "US":
+            return MarketSession(start="09:30", end="16:00")
+        # generic fallback
+        return MarketSession(start="09:30", end="16:00")
+
+    def _exchange_timezone(self, exchange: str | None) -> str:
+        # Map known exchanges to their local IANA timezone
+        if exchange in ("NSE", "BSE"):
+            return "Asia/Kolkata"
+        if exchange == "US":
+            return "America/New_York"
+        # Fallback to UTC if unknown
+        return "UTC"
+
+    def _build_market_meta(self, symbol: str, interval: Interval, rows: list[OHLCVRow], response_tz: str) -> MarketMeta:
+        exchange = self._infer_exchange(symbol)
+        # Try to get session hours and tz from calendar over the effective data range; fallback to heuristics
+        session = self._default_session_for_exchange(exchange)
+        market_tz = self._exchange_timezone(exchange)
+
+        holidays: list[str] | None = None
+        non_trading: list[str] | None = None
+
+        # Populate holidays and try calendar-based session hours when we have a date range.
+        # Compute nonTradingDates only for daily bars (best-effort).
+        try:
+            if rows:
+                import pandas as pd
+                ts_list = [pd.to_datetime(r.ts).date() for r in rows]
+                start_d = min(ts_list)
+                end_d = max(ts_list)
+                # Session hours (open/close) and tz from calendar
+                try:
+                    from app.core.holidays import session_hours as _session_hours
+                    sh = _session_hours(exchange, start_d, end_d)
+                    if sh is not None:
+                        open_hhmm, close_hhmm, tzname = sh
+                        session = MarketSession(start=open_hhmm, end=close_hhmm)
+                        market_tz = tzname
+                except Exception:
+                    pass
+                # Holidays via calendars/CSV within the data range
+                try:
+                    from app.core.holidays import load_holidays
+                    holidays = load_holidays(exchange, start_d, end_d)
+                except Exception:
+                    holidays = None
+
+                if interval == Interval.d1:
+                    # Prefer authoritative calendar for non-trading weekdays
+                    try:
+                        from app.core.holidays import trading_days as _trading_days
+                        td = _trading_days(exchange, start_d, end_d)
+                    except Exception:
+                        td = None
+                    if td is not None:
+                        td_set = set(td)
+                        weekdays = [d for d in pd.date_range(start=start_d, end=end_d, freq="D").date if d.isoweekday() <= 5]
+                        non_trading = [d.isoformat() for d in weekdays if d not in td_set]
+                    else:
+                        # Fallback: infer from data gaps (best-effort)
+                        all_days = pd.date_range(start=start_d, end=end_d, freq="D").date
+                        present = set(ts_list)
+                        missing = [d for d in all_days if d not in present and d.isoweekday() <= 5]
+                        non_trading = [d.isoformat() for d in missing]
+        except Exception:
+            non_trading = None
+
+        return MarketMeta(
+            exchange=exchange,
+            timezone=market_tz,
+            tradingWeekdays=[1, 2, 3, 4, 5],
+            sessionLocal=session,
+            holidays=holidays,
+            nonTradingDates=non_trading,
+        )
 
     def quote(self, symbol: str) -> Quote:
         logger.debug(f"[MarketDataService] Fetching quote for {symbol}")
@@ -179,7 +283,8 @@ class MarketDataService:
             SELECT COUNT(*) OVER() AS total, symbol, companyName, exchangeShortName AS exchange,
                    currency, isin, country, mktcap_num AS market_cap, active_flag AS active, 1.0 AS score
             FROM symbols
-            WHERE (symbol_l = ? OR name_l = ?)
+                        WHERE (symbol_l = ? OR name_l = ?)
+                            AND exchange_l IN ('nse','bse')
             {'' if include_inactive else 'AND active_flag = 1'}
             ORDER BY symbol
             LIMIT ? OFFSET ?;
@@ -197,6 +302,7 @@ class MarketDataService:
                 END AS score
               FROM symbols
               WHERE (symbol_l LIKE ? OR name_l LIKE ?)
+                AND exchange_l IN ('nse','bse')
                 {'' if exchange is None else 'AND exchange_l = ?'}
                 {'' if include_inactive else 'AND active_flag = 1'}
             )
