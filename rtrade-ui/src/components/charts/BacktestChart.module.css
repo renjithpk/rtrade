@@ -5,6 +5,7 @@
   background: #181818;
   border-radius: 4px;
   overflow: hidden;
+  min-height: 360px; /* keep space while lazy loading */
 }
 
 /* Placeholder when no data */

@@ -1,4 +1,4 @@
-import Plot from 'react-plotly.js';
+import LazyPlot from './LazyPlot';
 import { useMemo } from 'react';
 import type { OHLCVRow, Trade } from '../../features/market/types';
 import styles from './BacktestChart.module.css';
@@ -16,14 +16,21 @@ export type BackTestChartProps = {
 };
 
 export default function BacktestChart({ rows, symbol, className, showVolume = true, trades = [], showTrades = true, onTradeClick }: BackTestChartProps) {
-  const series = useMemo(() => ({
-    x: rows.map(r => r.ts),
-    o: rows.map(r => r.o),
-    h: rows.map(r => r.h),
-    l: rows.map(r => r.l),
-    c: rows.map(r => r.c),
-    v: rows.map(r => r.v),
-  }), [rows]);
+  // Build data arrays once when rows change to avoid repeated map calls
+  const series = useMemo(() => {
+    const len = rows.length;
+    const x = new Array(len);
+    const o = new Array(len);
+    const h = new Array(len);
+    const l = new Array(len);
+    const c = new Array(len);
+    const v = new Array(len);
+    for (let i = 0; i < len; i++) {
+      const r = rows[i]!;
+      x[i] = r.ts; o[i] = r.o; h[i] = r.h; l[i] = r.l; c[i] = r.c; v[i] = r.v;
+    }
+    return { x, o, h, l, c, v };
+  }, [rows]);
 
   const candleTrace = rows.length ? {
     x: series.x, open: series.o, high: series.h, low: series.l, close: series.c,
@@ -68,7 +75,7 @@ export default function BacktestChart({ rows, symbol, className, showVolume = tr
   hovertemplate: `<b>Entry</b><br>Date: %{x}<br>Price: %{y}<extra></extra>`
   } as any : null;
 
-  const closedTrades = trades.filter(t => t.status === 'closed' && t.exitTs && t.exitPrice);
+  const closedTrades = useMemo(() => trades.filter(t => t.status === 'closed' && t.exitTs && t.exitPrice), [trades]);
   const exitMarkers = (showTrades && closedTrades.length) ? {
     x: closedTrades.map(t => t.exitTs as string),
     y: closedTrades.map(t => t.exitPrice as number),
@@ -103,7 +110,7 @@ export default function BacktestChart({ rows, symbol, className, showVolume = tr
       {rows.length === 0 ? (
         <div className={styles.placeholder}>No data</div>
       ) : (
-        <Plot
+  <LazyPlot
           data={[candleTrace, volumeTrace, entryMarkers, exitMarkers, ...tradeLines].filter(Boolean)}
           layout={{
             autosize: true,

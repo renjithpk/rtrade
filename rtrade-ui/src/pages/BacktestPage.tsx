@@ -13,6 +13,7 @@ import type {
   StrategyParams 
 } from "../features/market/types";
 import { useBacktest, useOHLCV, useStrategies } from "../features/market/hooks";
+import { fetchStrategyTemplates, fetchStrategies as fetchStrategiesApi } from "../features/market/api";
 import { DEFAULT_TIMEZONE } from "../lib/config";
 import logger from "../lib/logger";
 // import { runBacktest } from "../features/market/api";
@@ -70,6 +71,12 @@ export default function BacktestPage() {
   // Initialize template and params from first strategy when loaded
   // Load from localStorage on mount
   useEffect(() => {
+    // Prefetch strategies/templates ASAP to avoid late layout changes in the controls
+    (async () => {
+      try {
+        await Promise.allSettled([fetchStrategiesApi(), fetchStrategyTemplates()]);
+      } catch {}
+    })();
     try {
       const savedTpl = localStorage.getItem('bt.strategyTemplate');
       const savedParams = localStorage.getItem('bt.strategyParams');

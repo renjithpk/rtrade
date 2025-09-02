@@ -9,6 +9,15 @@ export default defineConfig(({ mode }) => {
   const apiBase = env.VITE_API_BASE || 'http://localhost:8000';
   return {
     plugins: [react()],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            plotly: ['react-plotly.js', 'react-plotly.js/factory', 'plotly.js', 'plotly.js-dist-min'],
+          }
+        }
+      }
+    },
     server: {
       proxy: {
         '/api': {

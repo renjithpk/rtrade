@@ -1,4 +1,4 @@
-import Plot from "react-plotly.js";
+import LazyPlot from "./LazyPlot";
 import type { OHLCVRow } from "../../features/market/types";
 import styles from "./CandleChart.module.css";
 
@@ -53,7 +53,7 @@ export default function CandleChart({
 
   return (
     <div className={rootClass}>
-      <Plot
+  <LazyPlot
         data={[...trace, ...adjLine]}
         layout={{
           autosize: true,
