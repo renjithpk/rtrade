@@ -292,6 +292,358 @@ async def backtest_bollinger_breakout(
 
 
 @app.tool()
+async def batch_backtest_sma_crossover(
+    symbol: str,
+    paramsList: list[dict],
+    interval: str = "1d",
+    startDate: str | None = None,
+    endDate: str | None = None,
+    initialCapital: float = 100000,
+    adjust: str = "split",
+    response_tz: str | None = "Asia/Kolkata",
+    includeDetails: bool = False,
+    topN: int | None = None,
+    default_commission_bps: float = 0.0,
+    default_stake: int = 1,
+) -> dict:
+    """Run multiple SMA Crossover backtests and return a ranked summary.
+
+    Inputs
+    - symbol (str, required): ticker, e.g., "KITEX.NS".
+    - paramsList (list[dict], required): each item MUST include:
+        - fast (int >= 1, required)
+        - slow (int >= 2, required)  // recommended: slow > fast
+        - commission_bps (float, optional)  // default: default_commission_bps
+        - stake (int >= 1, optional)        // default: default_stake
+    - interval (str, optional, default "1d"): one of [1m, 5m, 15m, 1h, 1d, 1wk].
+    - startDate, endDate (str|None, optional): ISO-8601 datetimes.
+    - initialCapital (float, optional, default 100000).
+    - adjust (str, optional, default "split"): one of [none, split, div, all].
+    - response_tz (str|None, optional, default "Asia/Kolkata").
+    - includeDetails (bool, optional, default False): include trades and equitySeries per run.
+    - topN (int|None, optional): if set, return only the top N summary rows.
+    - default_commission_bps (float, optional, default 0.0): injected into params when missing.
+    - default_stake (int, optional, default 1): injected into params when missing.
+
+    Ranking
+    - Primary: metrics.netProfit (descending)
+    - Tie-break 1: metrics.maxDrawdown (ascending; None considered worst)
+    - Tie-break 2: metrics.winRate (descending)
+
+    Output
+    - summary: list of entries sorted best-first
+        - rank (int)
+        - params (dict)  // the effective params used for the run
+        - metrics (dict) // typical keys: netProfit, maxDrawdown, winRate, totalTrades, avgTrade, winTrades, lossTrades, largestWin, largestLoss, CAGR
+    - results (list, optional): present only when includeDetails=True; each item additionally contains:
+        - trades (list)
+        - equitySeries (list)
+    """
+    svc_market = _get_market_service()
+    svc_bt = BacktestService(market=svc_market)
+
+    runs: list[dict] = []
+    for raw in (paramsList or []):
+        p = dict(raw or {})
+        p.setdefault("commission_bps", default_commission_bps)
+        p.setdefault("stake", default_stake)
+
+        try:
+            model = BacktestRequest(
+                symbol=symbol,
+                interval=Interval(interval),
+                adjust=Adjust(adjust),
+                startDate=startDate,
+                endDate=endDate,
+                strategy={
+                    "template": "sma-crossover",
+                    "params": p,
+                },
+                initialCapital=initialCapital,
+                response_tz=response_tz,
+            )
+        except Exception as e:
+            runs.append({"params": p, "error": f"Invalid SMA params {p}: {e}"})
+            continue
+
+        out = svc_bt.run_generic(model)
+        out_json = out.model_dump(mode="json")
+        metrics = out_json.get("metrics", {}) or {}
+        entry = {"params": p, "metrics": metrics}
+        if includeDetails:
+            entry["trades"] = out_json.get("trades", [])
+            entry["equitySeries"] = out_json.get("equitySeries", [])
+        runs.append(entry)
+
+    # Ranking: netProfit desc, then maxDrawdown asc (None last), then winRate desc
+    def _none_high(v, high=1e9):
+        return v if v is not None else high
+
+    sortable = []
+    for r in runs:
+        m = r.get("metrics") or {}
+        net = m.get("netProfit")
+        dd = m.get("maxDrawdown")
+        wr = m.get("winRate")
+        net = float(net) if isinstance(net, (int, float)) else float("-inf")
+        dd = float(dd) if isinstance(dd, (int, float)) else None
+        wr = float(wr) if isinstance(wr, (int, float)) else 0.0
+        sortable.append((r, (-net, _none_high(dd), -wr)))
+
+    sortable.sort(key=lambda x: x[1])
+
+    ranked = []
+    for idx, (r, _) in enumerate(sortable, start=1):
+        ranked.append({
+            "rank": idx,
+            "params": r.get("params"),
+            "metrics": r.get("metrics"),
+        })
+
+    if topN is not None and topN > 0:
+        ranked = ranked[: topN]
+
+    resp: dict = {"summary": ranked}
+    if includeDetails:
+        resp["results"] = runs
+    return resp
+
+
+@app.tool()
+async def batch_backtest_rsi_pullback(
+    symbol: str,
+    paramsList: list[dict],
+    interval: str = "1d",
+    startDate: str | None = None,
+    endDate: str | None = None,
+    initialCapital: float = 100000,
+    adjust: str = "split",
+    response_tz: str | None = "Asia/Kolkata",
+    includeDetails: bool = False,
+    topN: int | None = None,
+    default_commission_bps: float = 0.0,
+    default_stake: int = 1,
+) -> dict:
+    """Run multiple RSI Pullback backtests and return a ranked summary.
+
+    Inputs
+    - symbol (str, required): ticker, e.g., "KITEX.NS".
+    - paramsList (list[dict], required): each item MUST include:
+        - period (int >= 2, required)
+        - oversold (int in [1, 50], required)
+        - overbought (int in [50, 99], required)
+        - commission_bps (float, optional)  // default: default_commission_bps
+        - stake (int >= 1, optional)        // default: default_stake
+    - interval (str, optional, default "1d"): one of [1m, 5m, 15m, 1h, 1d, 1wk].
+    - startDate, endDate (str|None, optional): ISO-8601 datetimes.
+    - initialCapital (float, optional, default 100000).
+    - adjust (str, optional, default "split"): one of [none, split, div, all].
+    - response_tz (str|None, optional, default "Asia/Kolkata").
+    - includeDetails (bool, optional, default False): include trades and equitySeries per run.
+    - topN (int|None, optional): if set, return only the top N summary rows.
+    - default_commission_bps (float, optional, default 0.0): injected into params when missing.
+    - default_stake (int, optional, default 1): injected into params when missing.
+
+    Ranking
+    - Primary: metrics.netProfit (descending)
+    - Tie-break 1: metrics.maxDrawdown (ascending; None considered worst)
+    - Tie-break 2: metrics.winRate (descending)
+
+    Output
+    - summary: list of entries sorted best-first
+        - rank (int)
+        - params (dict)
+        - metrics (dict)
+    - results (list, optional; only when includeDetails=True)
+        - trades (list)
+        - equitySeries (list)
+    """
+    svc_market = _get_market_service()
+    svc_bt = BacktestService(market=svc_market)
+
+    runs: list[dict] = []
+    for raw in (paramsList or []):
+        p = dict(raw or {})
+        p.setdefault("commission_bps", default_commission_bps)
+        p.setdefault("stake", default_stake)
+
+        try:
+            model = BacktestRequest(
+                symbol=symbol,
+                interval=Interval(interval),
+                adjust=Adjust(adjust),
+                startDate=startDate,
+                endDate=endDate,
+                strategy={
+                    "template": "rsi-pullback",
+                    "params": p,
+                },
+                initialCapital=initialCapital,
+                response_tz=response_tz,
+            )
+        except Exception as e:
+            runs.append({"params": p, "error": f"Invalid RSI params {p}: {e}"})
+            continue
+
+        out = svc_bt.run_generic(model)
+        out_json = out.model_dump(mode="json")
+        metrics = out_json.get("metrics", {}) or {}
+        entry = {"params": p, "metrics": metrics}
+        if includeDetails:
+            entry["trades"] = out_json.get("trades", [])
+            entry["equitySeries"] = out_json.get("equitySeries", [])
+        runs.append(entry)
+
+    def _none_high(v, high=1e9):
+        return v if v is not None else high
+
+    sortable = []
+    for r in runs:
+        m = r.get("metrics") or {}
+        net = m.get("netProfit")
+        dd = m.get("maxDrawdown")
+        wr = m.get("winRate")
+        net = float(net) if isinstance(net, (int, float)) else float("-inf")
+        dd = float(dd) if isinstance(dd, (int, float)) else None
+        wr = float(wr) if isinstance(wr, (int, float)) else 0.0
+        sortable.append((r, (-net, _none_high(dd), -wr)))
+
+    sortable.sort(key=lambda x: x[1])
+
+    ranked = []
+    for idx, (r, _) in enumerate(sortable, start=1):
+        ranked.append({
+            "rank": idx,
+            "params": r.get("params"),
+            "metrics": r.get("metrics"),
+        })
+
+    if topN is not None and topN > 0:
+        ranked = ranked[: topN]
+
+    resp: dict = {"summary": ranked}
+    if includeDetails:
+        resp["results"] = runs
+    return resp
+
+
+@app.tool()
+async def batch_backtest_bollinger_breakout(
+    symbol: str,
+    paramsList: list[dict],
+    interval: str = "1d",
+    startDate: str | None = None,
+    endDate: str | None = None,
+    initialCapital: float = 100000,
+    adjust: str = "split",
+    response_tz: str | None = "Asia/Kolkata",
+    includeDetails: bool = False,
+    topN: int | None = None,
+    default_commission_bps: float = 0.0,
+    default_stake: int = 1,
+) -> dict:
+    """Run multiple Bollinger Breakout backtests and return a ranked summary.
+
+    Inputs
+    - symbol (str, required): ticker, e.g., "KITEX.NS".
+    - paramsList (list[dict], required): each item MUST include:
+        - period (int >= 2, required)
+        - mult (float >= 0, required)
+        - commission_bps (float, optional)  // default: default_commission_bps
+        - stake (int >= 1, optional)        // default: default_stake
+    - interval (str, optional, default "1d"): one of [1m, 5m, 15m, 1h, 1d, 1wk].
+    - startDate, endDate (str|None, optional): ISO-8601 datetimes.
+    - initialCapital (float, optional, default 100000).
+    - adjust (str, optional, default "split"): one of [none, split, div, all].
+    - response_tz (str|None, optional, default "Asia/Kolkata").
+    - includeDetails (bool, optional, default False): include trades and equitySeries per run.
+    - topN (int|None, optional): if set, return only the top N summary rows.
+    - default_commission_bps (float, optional, default 0.0): injected into params when missing.
+    - default_stake (int, optional, default 1): injected into params when missing.
+
+    Ranking
+    - Primary: metrics.netProfit (descending)
+    - Tie-break 1: metrics.maxDrawdown (ascending; None considered worst)
+    - Tie-break 2: metrics.winRate (descending)
+
+    Output
+    - summary: list of entries sorted best-first
+        - rank (int)
+        - params (dict)
+        - metrics (dict)
+    - results (list, optional; only when includeDetails=True)
+        - trades (list)
+        - equitySeries (list)
+    """
+    svc_market = _get_market_service()
+    svc_bt = BacktestService(market=svc_market)
+
+    runs: list[dict] = []
+    for raw in (paramsList or []):
+        p = dict(raw or {})
+        p.setdefault("commission_bps", default_commission_bps)
+        p.setdefault("stake", default_stake)
+
+        try:
+            model = BacktestRequest(
+                symbol=symbol,
+                interval=Interval(interval),
+                adjust=Adjust(adjust),
+                startDate=startDate,
+                endDate=endDate,
+                strategy={
+                    "template": "bollinger-breakout",
+                    "params": p,
+                },
+                initialCapital=initialCapital,
+                response_tz=response_tz,
+            )
+        except Exception as e:
+            runs.append({"params": p, "error": f"Invalid Bollinger params {p}: {e}"})
+            continue
+
+        out = svc_bt.run_generic(model)
+        out_json = out.model_dump(mode="json")
+        metrics = out_json.get("metrics", {}) or {}
+        entry = {"params": p, "metrics": metrics}
+        if includeDetails:
+            entry["trades"] = out_json.get("trades", [])
+            entry["equitySeries"] = out_json.get("equitySeries", [])
+        runs.append(entry)
+
+    def _none_high(v, high=1e9):
+        return v if v is not None else high
+
+    sortable = []
+    for r in runs:
+        m = r.get("metrics") or {}
+        net = m.get("netProfit")
+        dd = m.get("maxDrawdown")
+        wr = m.get("winRate")
+        net = float(net) if isinstance(net, (int, float)) else float("-inf")
+        dd = float(dd) if isinstance(dd, (int, float)) else None
+        wr = float(wr) if isinstance(wr, (int, float)) else 0.0
+        sortable.append((r, (-net, _none_high(dd), -wr)))
+
+    sortable.sort(key=lambda x: x[1])
+
+    ranked = []
+    for idx, (r, _) in enumerate(sortable, start=1):
+        ranked.append({
+            "rank": idx,
+            "params": r.get("params"),
+            "metrics": r.get("metrics"),
+        })
+
+    if topN is not None and topN > 0:
+        ranked = ranked[: topN]
+
+    resp: dict = {"summary": ranked}
+    if includeDetails:
+        resp["results"] = runs
+    return resp
+
+@app.tool()
 async def backtest_run(request: dict) -> dict:
     """Generic backtest entrypoint.
 
