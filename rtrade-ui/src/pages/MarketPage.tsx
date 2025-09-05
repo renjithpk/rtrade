@@ -1,10 +1,14 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useDownloadYahoo, useOHLCV } from "../features/market/hooks";
 import type { Interval, Adjust } from "../features/market/types";
 import MarketLayout from "./MarketLayout";
 import ControlsPanel, { type QuickRange } from "./ControlsPanel";
 import ChartsPanel from "./ChartsPanel";
 import { DEFAULT_TIMEZONE } from "../lib/config";
+// legacy single-select removed from controls; charts still support it as fallback if needed
+import { getIndicatorsCatalog } from "../lib/indicators.registry";
+import type { IndicatorDefinition, IndicatorInstance } from "../lib/indicators.types";
+import IndicatorManager from "../components/IndicatorManager";
 
 /** Same interval set you had before (Yahoo-style) */
 const intervals: Interval[] = [
@@ -31,6 +35,15 @@ export default function MarketPage() {
   const [symbol, setSymbol] = useState("INFY.NS");
   const [interval, setInterval] = useState<Interval>("1d");
   const [adjust, setAdjust] = useState<Adjust>("split");
+  const [indicatorCatalog, setIndicatorCatalog] = useState<IndicatorDefinition[]>([]);
+  const [indicatorInstances, setIndicatorInstances] = useState<IndicatorInstance[]>([]);
+
+  // Load indicator catalog (local provider now, backend later)
+  useEffect(() => {
+    (async () => {
+      try { setIndicatorCatalog(await getIndicatorsCatalog()); } catch { /* no-op */ }
+    })();
+  }, []);
 
   // Date objects for pickers
   const [startDate, _setStartDate] = useState<Date | null>(null);
@@ -144,7 +157,8 @@ export default function MarketPage() {
   return (
     <MarketLayout
       controls={
-        <ControlsPanel
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <ControlsPanel
           symbol={symbol}
           interval={interval}
           adjust={adjust}
@@ -161,12 +175,18 @@ export default function MarketPage() {
           onDownload={doDownload}
           isDownloading={dly.isLoading}
           error={dly.error || error}
-        />
+          />
+          <div className="card" style={{ padding: 12 }}>
+            <h3 className="card__title" style={{ marginBottom: 8 }}>Indicators</h3>
+            <IndicatorManager catalog={indicatorCatalog} instances={indicatorInstances} onChange={setIndicatorInstances} />
+          </div>
+        </div>
       }
       charts={
         <ChartsPanel
           name={data?.symbol ?? symbol}
           rows={data?.rows ?? []}
+          indicatorInstances={indicatorInstances}
           isLoading={isLoading}
           error={error || null}
           onBrush={handleBrush}

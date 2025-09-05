@@ -18,6 +18,8 @@ import { DEFAULT_TIMEZONE } from "../lib/config";
 import logger from "../lib/logger";
 // import { runBacktest } from "../features/market/api";
 import TradeList from "../components/TradeList";
+import { getIndicatorsCatalog } from "../lib/indicators.registry";
+import type { IndicatorDefinition, IndicatorInstance } from "../lib/indicators.types";
 
 // Dummy child component for Parameter Sweep
 function DummyParameterSweep() {
@@ -52,6 +54,8 @@ export default function BacktestPage() {
   const [slippagePct, setSlippagePct] = useState(0.05);
   const [commissionPerTrade, setCommissionPerTrade] = useState(1.0);
   const [error, setError] = useState<string | null>(null);
+  const [indicatorCatalog, setIndicatorCatalog] = useState<IndicatorDefinition[]>([]);
+  const [indicatorInstances, setIndicatorInstances] = useState<IndicatorInstance[]>([]);
 
   // Chart data state
   const [chartData, setChartData] = useState<OHLCVRow[]>([]);
@@ -71,6 +75,9 @@ export default function BacktestPage() {
   // Initialize template and params from first strategy when loaded
   // Load from localStorage on mount
   useEffect(() => {
+    (async () => {
+      try { setIndicatorCatalog(await getIndicatorsCatalog()); } catch {}
+    })();
     // Prefetch strategies/templates ASAP to avoid late layout changes in the controls
     (async () => {
       try {
@@ -314,6 +321,9 @@ export default function BacktestPage() {
               slippagePct={slippagePct}
               commissionPerTrade={commissionPerTrade}
               intervals={intervals}
+              indicatorCatalog={indicatorCatalog}
+              indicatorInstances={indicatorInstances}
+              onIndicatorsChange={setIndicatorInstances}
               onSymbolChange={setSymbol}
               onIntervalChange={setInterval}
               onAdjustChange={setAdjust}
@@ -351,6 +361,7 @@ export default function BacktestPage() {
               showVolume={showVolume}
               trades={trades}
               showTrades={showTrades}
+              indicatorInstances={indicatorInstances}
               onTradeClick={() => { /* TODO: open trade details */ }}
             />
           </div>

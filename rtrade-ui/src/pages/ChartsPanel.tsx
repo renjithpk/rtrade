@@ -1,4 +1,6 @@
 import type { OHLCVRow } from "../features/market/types";
+import type { IndicatorKind } from "../lib/indicators";
+import type { IndicatorInstance } from "../lib/indicators.types";
 import CandleChart from "../components/charts/CandleChart";
 import VolumeChart from "../components/charts/VolumeChart";
 import styles from "./ChartsPanel.module.css";
@@ -8,6 +10,8 @@ type Props = {
   rows: OHLCVRow[];
   isLoading?: boolean;
   error?: string | null;
+  indicator?: IndicatorKind;
+  indicatorInstances?: IndicatorInstance[];
 
   onBrush?: (t0ISO: string, t1ISO: string) => void;
   onWheel?: (e: React.WheelEvent<HTMLDivElement>) => void;
@@ -15,7 +19,7 @@ type Props = {
 };
 
 export default function ChartsPanel({
-  name, rows, isLoading, error, onBrush, onWheel, sessionBreaks
+  name, rows, isLoading, error, indicator = "none", indicatorInstances, onBrush, onWheel, sessionBreaks
 }: Props) {
   return (
     <>
@@ -30,6 +34,8 @@ export default function ChartsPanel({
             <CandleChart
               rows={rows}
               name={name}
+              indicator={indicator}
+              indicatorInstances={indicatorInstances}
               onBrush={onBrush}
               enableZoomPan
               sessionBreaks={sessionBreaks}
