@@ -4,8 +4,9 @@ import asyncio
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.api.v1 import routes_backtest, routes_market
-from app.api.deps import get_market_service
 from app.services.market_data import MarketDataService
+from app.providers.yahoo_provider import YahooProvider
+from app.providers.csv_provider import CsvProvider
 
 import logging
 
@@ -19,7 +20,13 @@ def create_app() -> FastAPI:
     async def lifespan(app: FastAPI):
         # startup: warm DuckDB in a thread to avoid blocking the event loop
         try:
-            svc: MarketDataService = get_market_service()
+            # Build a MarketDataService without FastAPI dependency injection (no Request at startup)
+            provider = (
+                CsvProvider(settings.data_dir)
+                if settings.market_provider.lower() in ("csv", "file")
+                else YahooProvider()
+            )
+            svc: MarketDataService = MarketDataService(provider=provider)
             await asyncio.to_thread(svc._ensure_duckdb)
             logging.getLogger("app.services.market_data").info("DuckDB warmed on startup")
         except Exception:
