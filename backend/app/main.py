@@ -4,6 +4,7 @@ import asyncio
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.api.v1 import routes_backtest, routes_market
+from app.api.v1 import routes_indicators
 from app.services.market_data import MarketDataService
 from app.providers.yahoo_provider import YahooProvider
 from app.providers.csv_provider import CsvProvider
@@ -45,6 +46,7 @@ def create_app() -> FastAPI:
 
     app.include_router(routes_market.router, prefix="/api/v1", tags=["market"])
     app.include_router(routes_backtest.router, prefix="/api/v1", tags=["backtest"])
+    app.include_router(routes_indicators.router, prefix="/api/v1", tags=["indicators"])
     return app
 
 app = create_app()

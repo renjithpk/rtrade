@@ -91,59 +91,53 @@ Integration points:
 - Oscillators (future): assign additional domains `y3`, `y4` per panel (shared or per-indicator)
 - Traces use provided line styles, with hover templates: `Date %{x} | %{y}`
 
-## Backend API (optional, future)
+## Backend API (compute-only selected)
 
-Single round-trip that returns OHLCV + indicators.
+Compute-only endpoint that matches the UI/provider contract.
 
-- Route: `POST /api/ohlcv-with-indicators`
+Option A — Compute only (UI keeps fetching OHLCV) — SELECTED NOW
+- POST /api/v1/indicators/compute
 - Request
-  - symbol, interval, adjust, start, end, response_tz
-  - indicators: Array<{ key: string; id: string; params: Record<string, unknown>; yAxis?: string }>
-
-Example request:
-```json
-{
-  "symbol": "INFY.NS",
-  "interval": "1d",
-  "adjust": "split",
-  "start": "2024-01-01",
-  "end": "2024-12-31",
-  "response_tz": "Asia/Kolkata",
-  "indicators": [
-    { "key": "sma20", "id": "sma", "params": { "period": 20 } },
-    { "key": "ema20", "id": "ema", "params": { "period": 20 } },
-    { "key": "bb20_2", "id": "bb", "params": { "period": 20, "mult": 2 } }
-  ]
-}
-```
-
+  - version?: number = 1
+  - rows: OHLCVRow[] (timestamps must align with client chart; ISO-8601 UTC)
+  - indicators: IndicatorInstance[] (key, id, params[, style])
 - Response
-  - symbol, interval, adjust, start, end, response_tz
-  - rows: OHLCVRow[]
+  - version: number = 1
   - indicators: Record<key, IndicatorResult>
   - errors?: Array<{ key?: string; code: string; message: string }>
 
-Example response (trimmed):
+Example (trimmed)
 ```json
 {
-  "symbol": "INFY.NS",
-  "interval": "1d",
-  "adjust": "split",
-  "rows": [ { "ts": "2024-01-02T00:00:00+05:30", "o": 100, "h": 105, "l": 99, "c": 103, "ac": 103, "v": 1200000 } ],
+  "version": 1,
+  "rows": [{ "ts": "2024-01-02T00:00:00Z", "o": 100, "h": 105, "l": 99, "c": 103, "ac": 103, "v": 1200000 }],
+  "indicators": [
+    { "key": "sma-20", "id": "sma", "params": { "period": 20 } },
+    { "key": "bb-20-2", "id": "bb", "params": { "period": 20, "mult": 2 } }
+  ]
+}
+```
+Response
+```json
+{
+  "version": 1,
   "indicators": {
-    "sma20": {
-      "id": "sma",
-      "params": { "period": 20 },
-      "kind": "overlay",
-      "yAxis": "price",
-      "x": ["2024-01-02T00:00:00+05:30"],
-      "lines": [ { "name": "SMA 20", "y": [null] } ]
-    }
+    "sma-20": { "id": "sma", "params": { "period": 20 }, "kind": "overlay", "yAxis": "price", "x": ["2024-01-02T00:00:00Z"], "lines": [{ "name": "SMA 20", "y": [null] }] }
   }
 }
 ```
 
-- GET variant: possible via JSON-encoded `indicators` query, but POST is preferred.
+Contract notes
+- IndicatorResult must match `src/lib/indicators.types.ts` (id, params, kind, yAxis, x, lines[])
+- Length invariant: `x.length === lines[i].y.length` for every line
+- Warm-up: return leading nulls for periods that aren’t computable
+- Unknown id/invalid params: include an `errors[]` entry; omit or return empty series for that key
+- Timezone: honor `response_tz` when provided; otherwise return ISO UTC
+- Versioning (optional): add `{ version: 1, catalogVersion?: string }`
+ - Price source: defaults to `c` unless params specify otherwise (e.g., `priceField: "ac"`)
+
+Recommendation
+- Selected now: Option A (compute-only). UI only swaps provider to POST rows + instances and render results.
 
 ## Caching & performance
 
