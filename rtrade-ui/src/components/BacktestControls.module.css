@@ -85,8 +85,8 @@
 .jsonBox {
   margin: 0;
   padding: 8px;
-  background: #0d1117;
-  color: #c9d1d9;
+  background: var(--bg-elevated);
+  color: var(--text);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   max-height: 110px;
@@ -393,12 +393,12 @@
 
 /* Error styling - compact */
 .error {
-  color: #ff6b6b;
+  color: var(--error);
   font-size: 11px;
-  background: rgba(255, 107, 107, 0.1);
+  background: color-mix(in oklab, var(--error), transparent 90%);
   padding: 4px 8px;
   border-radius: 3px;
-  border: 1px solid rgba(255, 107, 107, 0.2);
+  border: 1px solid color-mix(in oklab, var(--error), transparent 80%);
   white-space: nowrap;
   max-width: 200px;
   overflow: hidden;
