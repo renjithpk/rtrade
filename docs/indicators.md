@@ -6,7 +6,7 @@ Add configurable technical indicators to Market and Backtest charts with a UI-fi
 
 Goals:
 - Multi-indicator selection with parameters and styles
-- Overlays on price axis now; support oscillators in separate panels later
+- Overlays on price axis now; oscillators supported in backend (UI can render in separate panels when ready)
 - UI-local compute today; drop-in backend compute later (no UI rewiring)
 - Align indicator series with OHLCV timestamps and handle warm-up nulls
 
@@ -132,9 +132,33 @@ Contract notes
 - Length invariant: `x.length === lines[i].y.length` for every line
 - Warm-up: return leading nulls for periods that aren’t computable
 - Unknown id/invalid params: include an `errors[]` entry; omit or return empty series for that key
-- Timezone: honor `response_tz` when provided; otherwise return ISO UTC
+- Timezone: backend does not transform timezones. It echoes `rows[].ts` as-is. `response_tz` is accepted for parity but currently ignored.
 - Versioning (optional): add `{ version: 1, catalogVersion?: string }`
  - Price source: defaults to `c` unless params specify otherwise (e.g., `priceField: "ac"`)
+
+### Catalog endpoint (for UI-driven configuration)
+
+- GET /api/v1/indicators/catalog
+- Response
+  - `{ catalogVersion: string, indicators: IndicatorDefinition[] }`
+- Notes
+  - Each `IndicatorDefinition` includes: `id`, `name`, `kind`, `yAxis`, `lines`, `defaults`, and `paramsSchema` (JSON Schema) used by the UI.
+  - The catalog is the source of truth for supported indicators and parameter constraints.
+
+Example (trimmed)
+```json
+{
+  "catalogVersion": "2",
+  "indicators": [
+    { "id": "sma", "name": "Simple Moving Average", "kind": "overlay", "yAxis": "price", "lines": 1, "defaults": { "period": 20, "priceField": "c" } },
+    { "id": "bb",  "name": "Bollinger Bands", "kind": "overlay", "yAxis": "price", "lines": 3, "defaults": { "period": 20, "mult": 2, "priceField": "c" } }
+  ]
+}
+```
+
+Currently supported ids (see catalog for the authoritative list):
+- Overlays: sma, ema, bb, atr, kc, supertrend, vwap, wma, hma, tema, vwma
+- Oscillators: rsi, macd, adx, stoch, cci, willr, mfi, obv, roc
 
 Recommendation
 - Selected now: Option A (compute-only). UI only swaps provider to POST rows + instances and render results.
@@ -175,7 +199,7 @@ Phase 2 (later):
 - Keep LocalProvider as fallback
 
 Phase 3 (optional):
-- Add oscillators (RSI/MACD) with separate panels and y-axes
+- Enhance oscillator rendering (grouping/shared panels) in UI
 - Persist indicator selections per page in URL and user profile
 
 ## Open questions
