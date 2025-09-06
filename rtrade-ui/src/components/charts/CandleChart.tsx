@@ -1,8 +1,6 @@
 import LazyPlot from "./LazyPlot";
 import type { OHLCVRow } from "../../features/market/types";
 import styles from "./CandleChart.module.css";
-import { computeIndicator } from "../../lib/indicators";
-import type { IndicatorKind } from "../../lib/indicators";
 import type { IndicatorInstance } from "../../lib/indicators.types";
 import { computeIndicators } from "../../lib/indicators.registry";
 import { useEffect, useState } from "react";
@@ -10,7 +8,6 @@ import { useEffect, useState } from "react";
 export type CandleChartProps = {
   rows: OHLCVRow[];
   name: string;
-  indicator?: IndicatorKind;
   indicatorInstances?: IndicatorInstance[];
 
   // New optional props for interactions/overlays:
@@ -24,7 +21,6 @@ export type CandleChartProps = {
 export default function CandleChart({
   rows,
   name,
-  indicator = "none",
   indicatorInstances,
   onBrush: _onBrush,          // optional, may be unused initially
   enableZoomPan: _enableZoomPan,    // optional
@@ -67,7 +63,7 @@ export default function CandleChart({
     let cancelled = false;
     const run = async () => {
       const traces: any[] = [];
-      if (rows.length && indicatorInstances && indicatorInstances.length > 0) {
+  if (rows.length && indicatorInstances && indicatorInstances.length > 0) {
         try {
           const results = await computeIndicators(rows, indicatorInstances);
           const palette = ["#ffab00", "#42a5f5", "#f06292", "#81c784", "#ba68c8", "#26c6da"];
@@ -90,29 +86,13 @@ export default function CandleChart({
           }
           if (!cancelled) setOverlayTraces(traces);
           return;
-        } catch {
-          // fall back to legacy below
-        }
-      }
-      // Legacy single-select fallback
-      const overlay = computeIndicator(rows, indicator);
-      for (const line of overlay.lines) {
-        traces.push({
-          x: overlay.x,
-          y: line.y,
-          type: "scatter",
-          mode: "lines",
-          name: line.name,
-          line: { color: line.color, dash: line.dash, width: line.width ?? 2 },
-          yaxis: "y",
-          hovertemplate: `<b>${line.name}</b><br>Date: %{x}<br>Value: %{y:.2f}<extra></extra>`
-        } as any);
+        } catch {}
       }
       if (!cancelled) setOverlayTraces(traces);
     };
     run();
     return () => { cancelled = true; };
-  }, [rows, indicator, indicatorInstances]);
+  }, [rows, indicatorInstances]);
 
   return (
     <div className={rootClass}>

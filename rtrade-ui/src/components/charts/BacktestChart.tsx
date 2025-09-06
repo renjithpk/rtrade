@@ -2,8 +2,6 @@ import LazyPlot from './LazyPlot';
 import { useEffect, useMemo, useState } from 'react';
 import type { OHLCVRow, Trade } from '../../features/market/types';
 import styles from './BacktestChart.module.css';
-import { computeIndicator } from '../../lib/indicators';
-import type { IndicatorKind } from '../../lib/indicators';
 import type { IndicatorInstance } from '../../lib/indicators.types';
 import { computeIndicators } from '../../lib/indicators.registry';
 
@@ -17,11 +15,10 @@ export type BackTestChartProps = {
   trades?: Trade[];
   showTrades?: boolean;
   onTradeClick?: (trade: Trade) => void;
-  indicator?: IndicatorKind;
   indicatorInstances?: IndicatorInstance[];
 };
 
-export default function BacktestChart({ rows, symbol, className, showVolume = true, trades = [], showTrades = true, onTradeClick, indicator = 'none', indicatorInstances }: BackTestChartProps) {
+export default function BacktestChart({ rows, symbol, className, showVolume = true, trades = [], showTrades = true, onTradeClick, indicatorInstances }: BackTestChartProps) {
   // Build data arrays once when rows change to avoid repeated map calls
   const series = useMemo(() => {
     const len = rows.length;
@@ -117,7 +114,7 @@ export default function BacktestChart({ rows, symbol, className, showVolume = tr
     let cancelled = false;
     const run = async () => {
       const traces: any[] = [];
-      if (rows.length && indicatorInstances && indicatorInstances.length > 0) {
+  if (rows.length && indicatorInstances && indicatorInstances.length > 0) {
         try {
           const results = await computeIndicators(rows, indicatorInstances);
           const palette = ['#ffab00', '#42a5f5', '#f06292', '#81c784', '#ba68c8', '#26c6da'];
@@ -140,28 +137,13 @@ export default function BacktestChart({ rows, symbol, className, showVolume = tr
           }
           if (!cancelled) setOverlayTraces(traces);
           return;
-        } catch {
-          // fall back to legacy below
-        }
-      }
-      const overlay = computeIndicator(rows, indicator);
-      for (const line of overlay.lines) {
-        traces.push({
-          x: overlay.x,
-          y: line.y,
-          type: 'scatter',
-          mode: 'lines',
-          name: line.name,
-          yaxis: 'y',
-          line: { color: line.color, dash: line.dash, width: line.width ?? 2 },
-          hovertemplate: `<b>${line.name}</b><br>Date: %{x}<br>Value: %{y:.2f}<extra></extra>`
-        } as any);
+        } catch {}
       }
       if (!cancelled) setOverlayTraces(traces);
     };
     run();
     return () => { cancelled = true; };
-  }, [rows, indicator, indicatorInstances]);
+  }, [rows, indicatorInstances]);
 
   return (
     <div className={classNames}>

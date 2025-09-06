@@ -156,30 +156,15 @@ export default function BacktestControls(p: Props) {
     p.onIndicatorsChange(p.indicatorInstances.filter(i => i.key !== key));
   };
 
-  const summarizeParams = (inst: IndicatorInstance) => {
-    const pm = inst.params as any;
-    if (inst.id === 'sma' || inst.id === 'ema') return `period=${pm?.period ?? ''}`;
-    if (inst.id === 'bb') return `period=${pm?.period ?? ''}, mult=${pm?.mult ?? ''}`;
-    try { return JSON.stringify(inst.params); } catch { return String(inst.params); }
-  };
-
   const shortLabel = (inst: IndicatorInstance) => {
-    const id = inst.id.toUpperCase();
-    const pm = inst.params as any;
-    if (inst.id === 'sma' || inst.id === 'ema') {
-      const period = pm?.period;
-      return typeof period === 'number' ? `${id} (${period})` : id;
-    }
-    if (inst.id === 'bb') {
-      const period = pm?.period;
-      const mult = pm?.mult;
-      if (typeof period === 'number' && typeof mult === 'number') return `${id} (${period}, ${mult}σ)`;
-      if (typeof period === 'number') return `${id} (${period})`;
-      if (typeof mult === 'number') return `${id} (${mult}σ)`;
-      return id;
-    }
-    // Fallback to id if unknown
-    return id;
+    const def = p.indicatorCatalog.find(d => d.id === inst.id);
+    const base = def?.name || inst.id.toUpperCase();
+    const params = (inst.params || {}) as Record<string, unknown>;
+    const entries = Object.entries(params).filter(([, v]) => v !== undefined && v !== null);
+    if (entries.length === 0) return base;
+    // Show first 2 params for brevity
+    const summary = entries.slice(0, 2).map(([k, v]) => `${k}=${String(v)}`).join(", ");
+    return `${base} (${summary}${entries.length > 2 ? ', …' : ''})`;
   };
 
   return (

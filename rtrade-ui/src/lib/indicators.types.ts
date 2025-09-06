@@ -1,7 +1,5 @@
 import type { OHLCVRow } from "../features/market/types";
 
-export type IndicatorKind = "none" | "sma20" | "ema20" | "bb20_2"; // legacy single-select ids
-
 export type IndicatorDefinition = {
   id: string; // "sma", "ema", "bb"
   name: string;

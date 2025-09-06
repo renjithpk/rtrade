@@ -1,8 +1,8 @@
 import type { IndicatorDefinition, IndicatorInstance, IndicatorProvider, IndicatorResult } from "./indicators.types";
-import { LocalIndicatorProvider } from "./indicators.localProvider";
+import { RemoteIndicatorProvider } from "./indicators.remoteProvider";
 import type { OHLCVRow } from "../features/market/types";
 
-let provider: IndicatorProvider = LocalIndicatorProvider;
+let provider: IndicatorProvider = RemoteIndicatorProvider;
 
 export function setIndicatorProvider(p: IndicatorProvider) {
   provider = p;
