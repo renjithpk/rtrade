@@ -23,6 +23,8 @@ type Props = {
   // indicator selection managed at page level now
   indicatorCatalog: IndicatorDefinition[];
   indicatorInstances: IndicatorInstance[];
+  // Optional: computed results map keyed by instance key; used to show backend-provided short labels
+  indicatorResults?: Record<string, { short?: string }>;
   onIndicatorsChange: (instances: IndicatorInstance[]) => void;
   
   // Backtesting specific props
@@ -157,16 +159,22 @@ export default function BacktestControls(p: Props) {
   };
 
   const shortLabel = (inst: IndicatorInstance) => {
-    const def = p.indicatorCatalog.find(d => d.id === inst.id);
-    const base = def?.name || inst.id.toUpperCase();
-    const params = (inst.params || {}) as Record<string, unknown>;
-    const entries = Object.entries(params).filter(([, v]) => v !== undefined && v !== null);
-    if (entries.length === 0) return base;
-    // Show first 2 params for brevity
-    const summary = entries.slice(0, 2).map(([k, v]) => `${k}=${String(v)}`).join(", ");
-    return `${base} (${summary}${entries.length > 2 ? ', …' : ''})`;
+  // Use server-provided short label only; do not compute locally.
+  const serverShort = p.indicatorResults?.[inst.key]?.short;
+  return serverShort || inst.id.toUpperCase();
   };
 
+  const fullLabel = (inst: IndicatorInstance) => {
+    const def = p.indicatorCatalog.find(d => d.id === inst.id);
+    const name = def?.name || inst.id.toUpperCase();
+    const params = (inst.params || {}) as Record<string, unknown>;
+    const entries = Object.entries(params).filter(([, v]) => v !== undefined && v !== null);
+    if (entries.length === 0) return name;
+    const kv = entries
+      .map(([k, v]) => `${k}=${Array.isArray(v) ? v.join('/') : (typeof v === 'object' ? JSON.stringify(v) : String(v))}`)
+      .join(', ');
+    return `${name} (${kv})`;
+  };
   return (
     <div className={styles.controlsRoot} role="group" aria-label="Backtest controls">
       {/* Filters block */}
@@ -184,7 +192,7 @@ export default function BacktestControls(p: Props) {
           </div>
         </div>
 
-  <div className={styles.gridFilters}>
+        <div className={styles.gridFilters}>
           <div className={`${styles.field} ${styles.intervalField}`}>
             <label className={styles.fieldLabel}>Interval</label>
             <select
@@ -198,10 +206,10 @@ export default function BacktestControls(p: Props) {
             </select>
           </div>
 
-      <div className={`${styles.field} ${styles.adjustField}`}>
+          <div className={`${styles.field} ${styles.adjustField}`}>
             <label className={styles.fieldLabel}>Adjust</label>
             <select
-        className={styles.field__select}
+              className={styles.field__select}
               value={p.adjust}
               onChange={(e) => p.onAdjustChange(e.target.value as Adjust)}
             >
@@ -241,14 +249,13 @@ export default function BacktestControls(p: Props) {
           </div>
         </div>
 
-
         {p.onQuickRange && (
           <div className={styles.quickRangesRow}>
-            {(["1M", "3M", "6M", "YTD", "1Y", "MAX"] as QuickRange[]).map((r) => (
+            {["1M", "3M", "6M", "YTD", "1Y", "MAX"].map((r) => (
               <button
                 key={r}
                 type="button"
-                onClick={() => p.onQuickRange?.(r)}
+                onClick={() => p.onQuickRange?.(r as QuickRange)}
                 className={styles.quickBtn}
                 title={`Set range to ${r}`}
               >
@@ -259,64 +266,9 @@ export default function BacktestControls(p: Props) {
         )}
       </div>
 
-  {/* Strategy block */}
+      {/* Indicators block (2 columns): selector on left, pills on right */}
       <div className={styles.block}>
-        <div className={styles.gridStrategy}>
-          <div className={`${styles.field} ${styles.strategyField}`}>
-            <label className={styles.fieldLabel}>Template</label>
-            <select
-              className={styles.field__select}
-              value={p.strategyTemplate}
-              onChange={(e) => p.onStrategyTemplateChange(e.target.value as StrategyTemplate)}
-            >
-              {p.strategyTemplates.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </select>
-            {description && (
-              <div className={styles.strategyDescription}>{description}</div>
-            )}
-          </div>
-          <div className={styles.paramJsonPreview}>
-            <label className={styles.fieldLabel}>Params</label>
-            <Highlight code={previewCode} language="json" theme={themes.nightOwl}>
-              {({ className, tokens, getLineProps, getTokenProps }: RenderProps) => (
-                <pre className={`${styles.jsonBox} ${className}`} aria-label="Strategy parameters JSON preview">
-                  {tokens.map((line, i) => (
-                    <div key={i} {...getLineProps({ line })}>
-                      {line.map((token, key) => (
-                        <span key={key} {...getTokenProps({ token })} />
-                      ))}
-                    </div>
-                  ))}
-                </pre>
-              )}
-            </Highlight>
-            <button
-              type="button"
-              className={styles.editBtn}
-              onClick={() => {
-                const defaults = (p.strategyDefaults?.[p.strategyTemplate] as Record<string, unknown> | undefined) ?? {};
-                const current = (p.strategyParams && Object.keys(p.strategyParams).length > 0)
-                  ? (p.strategyParams as Record<string, unknown>)
-                  : defaults;
-                log.debug("open modal", {
-                  template: p.strategyTemplate,
-                  source: (p.strategyParams && Object.keys(p.strategyParams).length > 0) ? "current" : "defaults",
-                  currentKeys: Object.keys(current),
-                  defaultsKeys: Object.keys(defaults)
-                });
-                setFormData(current);
-                setParamsOpen(true);
-              }}
-            >Edit</button>
-          </div>
-        </div>
-      </div>
-
-      {/* Indicators block (compact): dropdown + Add; removal via chart pills */}
-      <div className={styles.block}>
-        <div className={styles.grid}>
+        <div className={`${styles.grid} ${styles.gridCols2}`} style={{ alignItems: 'start' }}>
           <div className={styles.field}>
             <label className={styles.fieldLabel}>Indicators</label>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -329,36 +281,34 @@ export default function BacktestControls(p: Props) {
                   <option key={d.id} value={d.id}>{d.name}</option>
                 ))}
               </select>
-              <button type="button" className={styles.actionBtn} onClick={addIndicator}>Add</button>
+              <button type="button" className={styles.editBtn} onClick={addIndicator}>Add</button>
             </div>
           </div>
-        </div>
-
-        {/* Instances as pills */}
-        <div style={{ marginTop: 8 }}>
-      {p.indicatorInstances.length === 0 ? (
-            <div style={{ color: '#888', fontSize: 12 }}>No indicators</div>
-          ) : (
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {p.indicatorInstances.map((inst) => {
-        const label = shortLabel(inst);
-                return (
-                  <span key={inst.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#1f1f1f', border: '1px solid #444', borderRadius: 12, padding: '2px 8px', fontSize: 12 }}>
-          <span>{label}</span>
-                    <button
-                      type="button"
-                      title="Remove indicator"
-                      onClick={() => removeIndicator(inst.key)}
-                      style={{ cursor: 'pointer', background: 'transparent', border: 'none', color: '#bbb', padding: 0, lineHeight: 1 }}
-                      aria-label={`Remove ${inst.id}`}
-                    >
-                      ×
-                    </button>
-                  </span>
-                );
-              })}
-            </div>
-          )}
+          <div>
+            {p.indicatorInstances.length === 0 ? (
+              <div style={{ color: '#888', fontSize: 12 }}>No indicators</div>
+            ) : (
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {p.indicatorInstances.map((inst) => {
+                  const label = shortLabel(inst);
+                  return (
+                    <span key={inst.key} title={fullLabel(inst)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#1f1f1f', border: '1px solid #444', borderRadius: 12, padding: '2px 8px', fontSize: 12 }}>
+                      <span>{label}</span>
+                      <button
+                        type="button"
+                        title="Remove indicator"
+                        onClick={() => removeIndicator(inst.key)}
+                        style={{ cursor: 'pointer', background: 'transparent', border: 'none', color: '#bbb', padding: 0, lineHeight: 1 }}
+                        aria-label={`Remove ${inst.id}`}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
 
         {isIndModalOpen && selectedDef?.paramsSchema && (
@@ -393,8 +343,65 @@ export default function BacktestControls(p: Props) {
         )}
       </div>
 
-      {/* Capital & costs block with inline action */}
+      {/* Strategy + Capital block (merged) */}
       <div className={styles.block}>
+        <div className={styles.gridStrategy}>
+          <div className={`${styles.field} ${styles.strategyField}`}>
+            <label className={styles.fieldLabel}>Template</label>
+            <select
+              className={styles.field__select}
+              value={p.strategyTemplate}
+              onChange={(e) => p.onStrategyTemplateChange(e.target.value as StrategyTemplate)}
+            >
+              {p.strategyTemplates.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+            {description && (
+              <div className={styles.strategyDescription}>{description}</div>
+            )}
+          </div>
+          <div className={styles.paramJsonPreview}>
+            <label className={styles.fieldLabel}>Params</label>
+            <div className={styles.jsonPreviewWrap}>
+              <Highlight code={previewCode} language="json" theme={themes.nightOwl}>
+                {({ className, tokens, getLineProps, getTokenProps }: RenderProps) => (
+                  <pre className={`${styles.jsonBox} ${className}`} aria-label="Strategy parameters JSON preview">
+                    {tokens.map((line, i) => (
+                      <div key={i} {...getLineProps({ line })}>
+                        {line.map((token, key) => (
+                          <span key={key} {...getTokenProps({ token })} />
+                        ))}
+                      </div>
+                    ))}
+                  </pre>
+                )}
+              </Highlight>
+              <button
+                type="button"
+                className={styles.jsonEditIcon}
+                title="Edit parameters"
+                aria-label="Edit parameters"
+                onClick={() => {
+                  const defaults = (p.strategyDefaults?.[p.strategyTemplate] as Record<string, unknown> | undefined) ?? {};
+                  const current = (p.strategyParams && Object.keys(p.strategyParams).length > 0)
+                    ? (p.strategyParams as Record<string, unknown>)
+                    : defaults;
+                  log.debug("open modal", {
+                    template: p.strategyTemplate,
+                    source: (p.strategyParams && Object.keys(p.strategyParams).length > 0) ? "current" : "defaults",
+                    currentKeys: Object.keys(current),
+                    defaultsKeys: Object.keys(defaults)
+                  });
+                  setFormData(current);
+                  setParamsOpen(true);
+                }}
+              >✎</button>
+            </div>
+          </div>
+        </div>
+
+        {/* Capital & costs + Run/Stop (inline) */}
         <div className={styles.gridCapital}>
           <div className={`${styles.field} ${styles.capitalField}`}>
             <label className={styles.fieldLabel}>Initial</label>

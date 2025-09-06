@@ -82,9 +82,11 @@
   flex-direction: column;
   gap: var(--space-xs);
 }
+.jsonPreviewWrap { position: relative; }
 .jsonBox {
   margin: 0;
   padding: 8px;
+  padding-right: 34px; /* leave room for inline edit icon */
   background: var(--bg-elevated);
   color: var(--text);
   border: 1px solid var(--border);
@@ -94,6 +96,23 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   font-size: 12px;
 }
+.jsonEditIcon {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-tertiary);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+.jsonEditIcon:hover { background: var(--bg-elevated); }
 .editBtn {
   align-self: flex-start;
   padding: 4px 10px;

@@ -24,6 +24,8 @@ export type IndicatorResult = {
   params: Record<string, unknown>;
   kind: "overlay" | "oscillator";
   yAxis: "price" | "separate" | "percent";
+  // Optional short label provided by backend for UI display (e.g., "SMA (20)")
+  short?: string;
   x: string[];
   lines: Array<{ name: string; y: Array<number | null>; color?: string; dash?: string; width?: number }>;
 };

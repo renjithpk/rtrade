@@ -19,7 +19,7 @@ import logger from "../lib/logger";
 // import { runBacktest } from "../features/market/api";
 import TradeList from "../components/TradeList";
 import { getIndicatorsCatalog } from "../lib/indicators.registry";
-import type { IndicatorDefinition, IndicatorInstance } from "../lib/indicators.types";
+import type { IndicatorDefinition, IndicatorInstance, IndicatorResult } from "../lib/indicators.types";
 
 // Dummy child component for Parameter Sweep
 function DummyParameterSweep() {
@@ -56,6 +56,7 @@ export default function BacktestPage() {
   const [error, setError] = useState<string | null>(null);
   const [indicatorCatalog, setIndicatorCatalog] = useState<IndicatorDefinition[]>([]);
   const [indicatorInstances, setIndicatorInstances] = useState<IndicatorInstance[]>([]);
+  const [indicatorResults, setIndicatorResults] = useState<Record<string, IndicatorResult>>({});
 
   // Chart data state
   const [chartData, setChartData] = useState<OHLCVRow[]>([]);
@@ -323,6 +324,7 @@ export default function BacktestPage() {
               intervals={intervals}
               indicatorCatalog={indicatorCatalog}
               indicatorInstances={indicatorInstances}
+              indicatorResults={indicatorResults}
               onIndicatorsChange={setIndicatorInstances}
               onSymbolChange={setSymbol}
               onIntervalChange={setInterval}
@@ -362,6 +364,7 @@ export default function BacktestPage() {
               trades={trades}
               showTrades={showTrades}
               indicatorInstances={indicatorInstances}
+              onIndicatorsComputed={setIndicatorResults}
               onTradeClick={() => { /* TODO: open trade details */ }}
             />
           </div>
