@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import styles from "./TradeList.module.css";
 import type { Trade } from "../features/market/types";
 
 type Props = {
@@ -32,22 +33,14 @@ export default function TradeList({ trades, onRowClick }: Props) {
   };
 
   return (
-    <div style={{
-      border: '1px solid #333',
-      borderRadius: 6,
-      overflow: 'hidden',
-      background: 'rgba(0,0,0,0.2)',
-      height: '100%',
-      display: 'flex',
-      flexDirection: 'column'
-    }}>
+    <div className={styles.root}>
       {/* Controls bar */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 8px', background: '#1f1f1f', borderBottom: '1px solid #2a2a2a' }}>
-        <div style={{ fontSize: 11, color: '#bbb' }}>Sort</div>
+      <div className={styles.toolbar}>
+        <div className={styles.sortLabel}>Sort</div>
         <select
           value={sortKey}
           onChange={(e) => setSortKey(e.target.value as SortKey)}
-          style={{ background: '#242424', color: '#ddd', border: '1px solid #333', borderRadius: 4, padding: '3px 6px', fontSize: 11 }}
+          className={styles.select}
         >
           {Object.keys(labelFor).map((k) => (
             <option key={k} value={k}>{(labelFor as any)[k]}</option>
@@ -56,50 +49,39 @@ export default function TradeList({ trades, onRowClick }: Props) {
         <button
           onClick={() => setSortDir(sortDir === 1 ? -1 : 1)}
           title="Toggle sort direction"
-          style={{ marginLeft: 4, background: '#242424', color: '#ddd', border: '1px solid #333', borderRadius: 4, padding: '3px 6px', fontSize: 11, cursor: 'pointer' }}
+          className={styles.iconBtn}
         >
           {sortDir === 1 ? '▲' : '▼'}
         </button>
-        <div style={{ marginLeft: 'auto', fontSize: 11, color: '#888' }}>{sorted.length} trades</div>
+        <div className={styles.count}>{sorted.length} trades</div>
       </div>
 
-  {/* Grid list */}
-  <div style={{ flex: 1, overflow: 'auto', padding: 8 }}>
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
-          gap: 8,
-          alignItems: 'start'
-        }}>
+      {/* Grid list */}
+      <div className={styles.listWrap}>
+        <div className={styles.grid}>
           {sorted.map((t) => (
             <div
               key={t.id}
               onClick={() => onRowClick?.(t)}
-              style={{
-                background: '#1e1e1e',
-                border: '1px solid #2a2a2a',
-                borderRadius: 4,
-                padding: 6,
-                boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
-                cursor: onRowClick ? 'pointer' : 'default'
-              }}
+              className={styles.card}
+              style={{ cursor: onRowClick ? 'pointer' as const : 'default' as const }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-                <div style={{ fontWeight: 600, fontSize: 11, color: '#ddd' }}>{fmtTs(t.entryTs)}</div>
-                <div style={{ marginLeft: 'auto', fontSize: 10, textTransform: 'capitalize', color: '#aaa' }}>{t.status}</div>
+              <div className={styles.cardHeader}>
+                <div className={styles.headerTs}>{fmtTs(t.entryTs)}</div>
+                <div className={styles.headerStatus}>{t.status}</div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 4, fontSize: 11, lineHeight: 1.15 }}>
+              <div className={styles.fields}>
                 <Field label="Exit" value={t.exitTs ? fmtTs(t.exitTs) : '—'} />
                 <Field label="Side" value={t.side} />
                 <Field label="Size" value={t.size.toString()} align="right" />
                 <Field label="Entry Px" value={fmtNum(t.entryPrice)} align="right" />
                 <Field label="Exit Px" value={t.exitPrice != null ? fmtNum(t.exitPrice) : '—'} align="right" />
-                <Field label="PnL" value={t.pnl != null ? fmtNum(t.pnl) : '—'} align="right" color={(t.pnl ?? 0) >= 0 ? '#00C851' : '#FF4444'} />
+                <Field label="PnL" value={t.pnl != null ? fmtNum(t.pnl) : '—'} align="right" color={(t.pnl ?? 0) >= 0 ? 'var(--success)' : 'var(--error)'} />
               </div>
             </div>
           ))}
           {sorted.length === 0 && (
-            <div style={{ gridColumn: '1 / -1', color: '#777', padding: 10 }}>No trades</div>
+            <div className={styles.empty}>No trades</div>
           )}
         </div>
       </div>
@@ -110,8 +92,10 @@ export default function TradeList({ trades, onRowClick }: Props) {
 function Field({ label, value, align = 'left', color }: { label: string; value: string; align?: 'left' | 'right'; color?: string }) {
   return (
     <div>
-      <div style={{ color: '#888', fontSize: 10, lineHeight: 1.1 }}>{label}</div>
-      <div style={{ color: color || '#ddd', textAlign: align, fontSize: 11, lineHeight: 1.1 }}>{value}</div>
+      <div className={styles.fieldLabel}>{label}</div>
+      <div className={`${styles.fieldValue} ${align === 'right' ? styles.right : ''}`} style={{ color: color ?? undefined }}>
+        {value}
+      </div>
     </div>
   );
 }

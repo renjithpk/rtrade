@@ -347,9 +347,7 @@ export default function BacktestPage() {
           {/* Results Panel (fills remaining in left column) */}
           <div className={styles.resultsPanel}>
             <div className={styles.tradeList}>
-              <div style={{ marginTop: 5, height: '100%', marginBottom: 5 }}>
-                <TradeList trades={trades} onRowClick={() => { /* TODO: open modal */ }} />
-              </div>
+              <TradeList trades={trades} onRowClick={() => { /* TODO: open modal */ }} />
             </div>
           </div>
         </div>

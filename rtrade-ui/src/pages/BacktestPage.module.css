@@ -23,6 +23,7 @@
   max-width: 520px;
   border-right: 1px solid var(--border);
   background: var(--bg-secondary);
+  min-height: 0; /* allow results panel to define internal scroll */
 }
 
 .controlsContainer {
@@ -86,6 +87,7 @@
   flex-direction: column;
   padding: var(--space-sm);
   background: var(--bg-secondary);
+  min-height: 0; /* allow TradeList to fill and scroll internally */
 }
 
 /* Old metrics block removed from left panel */
