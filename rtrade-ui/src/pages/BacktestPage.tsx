@@ -16,6 +16,7 @@ import { useBacktest, useOHLCV, useStrategies } from "../features/market/hooks";
 import { fetchStrategyTemplates, fetchStrategies as fetchStrategiesApi } from "../features/market/api";
 import { DEFAULT_TIMEZONE } from "../lib/config";
 import logger from "../lib/logger";
+import { useQueryState, stringCodec, dateCodec } from "../lib/useQueryState";
 // import { runBacktest } from "../features/market/api";
 import TradeList from "../components/TradeList";
 import { getIndicatorsCatalog } from "../lib/indicators.registry";
@@ -43,11 +44,19 @@ export default function BacktestPage() {
     }
   }, []);
   // Backtest state
-  const [symbol, setSymbol] = useState("HDFCBANK.BO");
-  const [interval, setInterval] = useState<Interval>("1d");
-  const [adjust, setAdjust] = useState<Adjust>("split");
-  const [startDate, setStartDate] = useState<Date | null>(new Date("2024-01-01"));
-  const [endDate, setEndDate] = useState<Date | null>(new Date("2024-12-31"));
+  const [symbol, setSymbol] = useQueryState("symbol", "HDFCBANK.BO", stringCodec("HDFCBANK.BO"));
+  const [intervalParam, setIntervalParam] = useQueryState("interval", "1d", stringCodec("1d"));
+  const interval = intervalParam as Interval;
+  const setInterval = (v: Interval) => setIntervalParam(v);
+  const [adjustParam, setAdjustParam] = useQueryState("adjust", "split", stringCodec("split"));
+  const adjust = adjustParam as Adjust;
+  const setAdjust = (v: Adjust) => setAdjustParam(v);
+  const [startQ, setStartQ] = useQueryState<Date | undefined>("start", undefined, dateCodec());
+  const [endQ, setEndQ] = useQueryState<Date | undefined>("end", undefined, dateCodec());
+  const startDate: Date | null = startQ ?? null;
+  const endDate: Date | null = endQ ?? null;
+  const setStartDate = (d: Date | null) => setStartQ(d ?? undefined);
+  const setEndDate = (d: Date | null) => setEndQ(d ?? undefined);
   const [strategyTemplate, setStrategyTemplate] = useState<StrategyTemplate>("");
   const [strategyParams, setStrategyParams] = useState<StrategyParams>({});
   const [initialCapital, setInitialCapital] = useState(100000);
