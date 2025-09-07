@@ -64,6 +64,7 @@ export default function BacktestPage() {
   const { run: runBt, cancel: cancelBt, isRunning, error: btError, trades, equitySeries, metrics } = useBacktest();
   const [showTrades] = useState(true);
   const [showVolume] = useState(true);
+  const [hideOffSession, setHideOffSession] = useState(true);
 
   const intervals: Interval[] = ["1m", "5m", "15m", "1h", "1d", "1wk"];
   const { strategies, error: stratError } = useStrategies();
@@ -342,6 +343,10 @@ export default function BacktestPage() {
               isRunning={isRunning}
               error={error}
             />
+            <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <input id="hideOffSession" type="checkbox" checked={hideOffSession} onChange={e => setHideOffSession(e.target.checked)} />
+              <label htmlFor="hideOffSession" style={{ userSelect: 'none' }}>Hide off-session time (intraday)</label>
+            </div>
           </div>
 
           {/* Results Panel (fills remaining in left column) */}
@@ -358,6 +363,9 @@ export default function BacktestPage() {
             <BacktestChart
               rows={chartData}
               symbol={symbol}
+              interval={interval}
+              marketMeta={ohlcv?.marketMeta as any}
+              hideOffSession={hideOffSession}
               showVolume={showVolume}
               trades={trades}
               showTrades={showTrades}

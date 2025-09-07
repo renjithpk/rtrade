@@ -1,6 +1,6 @@
 import LazyPlot from './LazyPlot';
 import { useEffect, useMemo, useState } from 'react';
-import type { OHLCVRow, Trade } from '../../features/market/types';
+import type { Interval, MarketMeta, OHLCVRow, Trade } from '../../features/market/types';
 import styles from './BacktestChart.module.css';
 import type { IndicatorInstance, IndicatorResult } from '../../lib/indicators.types';
 import { computeIndicators } from '../../lib/indicators.registry';
@@ -8,6 +8,9 @@ import { computeIndicators } from '../../lib/indicators.registry';
 export type BackTestChartProps = {
   rows: OHLCVRow[];
   symbol: string;
+  interval?: Interval;
+  marketMeta?: MarketMeta;
+  hideOffSession?: boolean;
   className?: string;
   // When false, remove the entire volume subplot (not just bars)
   showVolume?: boolean;
@@ -19,7 +22,7 @@ export type BackTestChartProps = {
   onIndicatorsComputed?: (results: Record<string, IndicatorResult>) => void;
 };
 
-export default function BacktestChart({ rows, symbol, className, showVolume = true, trades = [], showTrades = true, onTradeClick, indicatorInstances, onIndicatorsComputed }: BackTestChartProps) {
+export default function BacktestChart({ rows, symbol, interval, marketMeta, hideOffSession = true, className, showVolume = true, trades = [], showTrades = true, onTradeClick, indicatorInstances, onIndicatorsComputed }: BackTestChartProps) {
   // Build data arrays once when rows change to avoid repeated map calls
   const series = useMemo(() => {
     const len = rows.length;
@@ -109,6 +112,42 @@ export default function BacktestChart({ rows, symbol, className, showVolume = tr
 
   const classNames = [styles.root, className].filter(Boolean).join(' ');
 
+  // Intraday session filtering via Plotly rangebreaks (only when interval is intraday)
+  const rangebreaks = useMemo(() => {
+    const intraday = interval ? /m$|h$/.test(interval) : false;
+    if (!hideOffSession || !intraday || !marketMeta) return [] as any[];
+    const breaks: any[] = [];
+    // Off-hours: hide from session end to next session start
+    const toHourDecimal = (hhmm: string) => {
+      const [h, m] = hhmm.split(':').map(Number); return h + (m || 0) / 60;
+    };
+    const startStr = marketMeta.sessionLocal?.start;
+    const endStr = marketMeta.sessionLocal?.end;
+    if (startStr && endStr) {
+      const start = toHourDecimal(startStr);
+      const end = toHourDecimal(endStr);
+      breaks.push({ pattern: 'hour', bounds: [end, start] });
+    }
+    // Closed weekdays vs trading weekdays
+    const weekdays = marketMeta.tradingWeekdays ?? [1,2,3,4,5];
+    const isMonFri = weekdays.length === 5 && weekdays.every((d, i) => d === i + 1);
+    if (isMonFri) {
+      // Fast path: hide Sat..Mon-open
+      breaks.push({ pattern: 'day of week', bounds: [6, 1] });
+    } else {
+      const all = [1,2,3,4,5,6,7];
+      const closed = all.filter(d => !weekdays.includes(d));
+      // Hide each closed weekday d as a span [d, nextDay]
+      for (const d of closed) {
+        const next = d === 7 ? 1 : (d + 1);
+        breaks.push({ pattern: 'day of week', bounds: [d, next] });
+      }
+    }
+    const values = [...(marketMeta.holidays ?? []), ...(marketMeta.nonTradingDates ?? [])];
+    if (values.length) breaks.push({ values });
+    return breaks;
+  }, [hideOffSession, interval, marketMeta?.sessionLocal?.start, marketMeta?.sessionLocal?.end, marketMeta?.tradingWeekdays, marketMeta?.holidays, marketMeta?.nonTradingDates]);
+
   // Indicator overlay lines computed from close prices
   const [overlayTraces, setOverlayTraces] = useState<any[]>([]);
   useEffect(() => {
@@ -163,7 +202,7 @@ export default function BacktestChart({ rows, symbol, className, showVolume = tr
             plot_bgcolor: '#181818',
             paper_bgcolor: '#181818',
             font: { color: '#eee' },
-            xaxis: { type: 'date', rangeslider: { visible: false }, gridcolor: '#333', linecolor: '#555' },
+            xaxis: { type: 'date', rangeslider: { visible: false }, gridcolor: '#333', linecolor: '#555', rangebreaks },
             // Price panel (top)
             yaxis: { gridcolor: '#333', linecolor: '#555', domain: (showVolume && rows.length) ? [0.28, 1] : [0, 1] },
             // Volume panel (bottom)
