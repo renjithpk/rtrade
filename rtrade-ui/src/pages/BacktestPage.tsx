@@ -43,7 +43,7 @@ export default function BacktestPage() {
     }
   }, []);
   // Backtest state
-  const [symbol, setSymbol] = useState("AAPL");
+  const [symbol, setSymbol] = useState("HDFCBANK.BO");
   const [interval, setInterval] = useState<Interval>("1d");
   const [adjust, setAdjust] = useState<Adjust>("split");
   const [startDate, setStartDate] = useState<Date | null>(new Date("2024-01-01"));
