@@ -6,9 +6,17 @@ import logger from "../../lib/logger";
 
 export function useOHLCV(
   symbol: string,
-  opts?: { interval?: Interval; adjust?: Adjust; start?: string; end?: string }
+  opts?: { interval?: Interval; adjust?: Adjust; start?: string; end?: string; response_tz?: string }
 ) {
-  const params = useMemo(() => ({ symbol, ...opts }), [symbol, opts]);
+  const { interval, adjust, start, end, response_tz } = opts || {};
+  const params = useMemo(() => ({ 
+    symbol, 
+    interval, 
+    adjust, 
+    start, 
+    end, 
+    response_tz 
+  }), [symbol, interval, adjust, start, end, response_tz]);
   const log = useMemo(() => logger.ns("useOHLCV"), []);
 
   const [data, setData] = useState<OHLCVResponse | null>(null);
@@ -33,7 +41,7 @@ export function useOHLCV(
     } finally {
       setIsLoading(false);
     }
-  }, [symbol, params]);
+  }, [params, log]);
 
   useEffect(() => {
     log.debug("effect:params", params);

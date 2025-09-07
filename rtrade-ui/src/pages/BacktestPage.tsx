@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import styles from "./BacktestPage.module.css";
 import BacktestControls, { 
   type QuickRange
@@ -33,7 +34,7 @@ function DummyParameterSweep() {
 }
 
 export default function BacktestPage() {
-  const log = logger.ns("BacktestPage");
+  const log = useMemo(() => logger.ns("BacktestPage"), []);
   // Show HUD only when explicitly requested via query param ?debug=1
   const showDebugHud = useMemo(() => {
     if (typeof window === 'undefined') return false;
@@ -57,6 +58,7 @@ export default function BacktestPage() {
   const endDate: Date | null = endQ ?? null;
   const setStartDate = (d: Date | null) => setStartQ(d ?? undefined);
   const setEndDate = (d: Date | null) => setEndQ(d ?? undefined);
+  const [search, setSearchParams] = useSearchParams();
   const [strategyTemplate, setStrategyTemplate] = useState<StrategyTemplate>("");
   const [strategyParams, setStrategyParams] = useState<StrategyParams>({});
   const [initialCapital, setInitialCapital] = useState(100000);
@@ -82,6 +84,61 @@ export default function BacktestPage() {
   const strategyUiSchemas = useMemo(() => Object.fromEntries(strategies.map(s => [s.name, s.uiSchema || undefined])) as Record<string, unknown>, [strategies]);
   const strategyDescriptions = useMemo(() => Object.fromEntries(strategies.map(s => [s.name, s.description || undefined])), [strategies]) as Record<string, string | undefined>;
   const strategyDefaults = useMemo(() => Object.fromEntries(strategies.map(s => [s.name, s.defaultParams || {}])) as Record<string, unknown>, [strategies]);
+
+    // Canonicalize URL on first render: if a param is missing, write the default once (replaceState).
+  const [hasCanonicalizedUrl, setHasCanonicalizedUrl] = useState(false);
+  useEffect(() => {
+    if (hasCanonicalizedUrl) return; // Only run once
+    
+    try {
+      const needsSymbol = !search.has("symbol");
+      const needsInterval = !search.has("interval");
+      const needsAdjust = !search.has("adjust");
+      const needsStart = !search.has("start");
+      const needsEnd = !search.has("end");
+
+      log.debug("canonicalization check", { needsSymbol, needsInterval, needsAdjust, needsStart, needsEnd });
+
+      let wroteAny = false;
+      
+      // Set all missing parameters in a single URL update to avoid race conditions
+      if (needsSymbol || needsInterval || needsAdjust || needsStart || needsEnd) {
+        log.debug("writing default parameters");
+        const params = new URLSearchParams(search);
+        
+        if (needsSymbol) {
+          log.debug("writing default symbol");
+          params.set('symbol', symbol);
+        }
+        if (needsInterval) {
+          log.debug("writing default interval");
+          params.set('interval', interval);
+        }
+        if (needsAdjust) {
+          log.debug("writing default adjust");
+          params.set('adjust', adjust);
+        }
+        if (needsStart || needsEnd) {
+          log.debug("writing default dates");
+          const now = new Date();
+          const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 6, now.getDate());
+          params.set('start', sixMonthsAgo.toISOString());
+          params.set('end', now.toISOString());
+        }
+        
+        // Update URL all at once using React Router
+        setSearchParams(params, { replace: true });
+        
+        wroteAny = true;
+      }
+      
+      log.debug("canonicalization result", { wroteAny });
+      setHasCanonicalizedUrl(true); // Mark as done
+    } catch (e) { 
+      log.error("canonicalization error", e);
+      setHasCanonicalizedUrl(true); // Still mark as done to avoid infinite retries
+    }
+  }, [hasCanonicalizedUrl, search, symbol, interval, adjust, setSymbol, setInterval, setAdjust, setStartQ, setEndQ, setSearchParams, log]);
 
   // Initialize template and params from first strategy when loaded
   // Load from localStorage on mount
@@ -238,22 +295,29 @@ export default function BacktestPage() {
   // Build OHLCV params similar to MarketPage (interval-aware dates, tz)
   const isIntraday = (i: Interval) => /m$|h$/.test(i);
   const fmt = (d: Date | null) => d ? `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}` : undefined;
+  
+  // Create stable default dates to avoid breaking memoization
+  const defaultStartDate = useMemo(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth() - 6, now.getDate());
+  }, []);
+  
+  const defaultEndDate = useMemo(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  }, []);
+
   const ohlcvOpts = useMemo(() => {
-    // Provide a sane default window when dates are not set (~6 months)
-    let s = startDate, e = endDate;
-    if (!s && !e) {
-      const now = new Date();
-      e = now;
-      s = new Date(now.getFullYear(), now.getMonth() - 6, now.getDate());
-    }
+    // Use the actual dates if set, otherwise use stable defaults
+    const s = startDate || (endDate ? null : defaultStartDate);
+    const e = endDate || (startDate ? null : defaultEndDate);
+    
     const startStr = s ? (isIntraday(interval) ? s.toISOString() : fmt(s)) : undefined;
     const endStr = e ? (isIntraday(interval) ? e.toISOString() : fmt(e)) : undefined;
-  const opts = { interval, adjust, start: startStr, end: endStr, response_tz: DEFAULT_TIMEZONE };
-  log.debug("ohlcvOpts", { symbol, ...opts });
-  return opts;
-  }, [interval, adjust, startDate, endDate]);
-
-  const { data: ohlcv, error: ohlcvError } = useOHLCV(symbol, ohlcvOpts);
+    const opts = { interval, adjust, start: startStr, end: endStr, response_tz: DEFAULT_TIMEZONE };
+    log.debug("ohlcvOpts computed", { symbol, ...opts, startDate: startDate?.toISOString(), endDate: endDate?.toISOString() });
+    return opts;
+  }, [interval, adjust, startDate, endDate, defaultStartDate, defaultEndDate, log]);  const { data: ohlcv, error: ohlcvError } = useOHLCV(symbol, ohlcvOpts);
 
   useEffect(() => {
     log.debug("ohlcv result", { rows: ohlcv?.rows?.length ?? 0, error: ohlcvError });

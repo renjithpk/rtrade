@@ -41,7 +41,9 @@ export function useQueryState<T>(
   options?: { replace?: boolean }
 ) {
   const [search, setSearch] = useSearchParams();
-  const value = useMemo(() => codec.decode(search.get(key)), [search, key, codec]);
+  // Read raw string once per location change; memoize decoded value by raw content, not by search object identity.
+  const raw = useMemo(() => search.get(key), [search, key]);
+  const value = useMemo(() => codec.decode(raw), [raw, codec]);
 
   const setValue = (next: T) => {
     const params = new URLSearchParams(search);
