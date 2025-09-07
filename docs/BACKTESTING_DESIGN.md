@@ -63,6 +63,44 @@ CSV file resolution (CsvProvider)
 - Default: Asia/Kolkata; values like "UTC", "Asia/Kolkata", or "+05:30" are accepted
 - MarketDataService converts timestamps before returning
 
+## Market session metadata (for UI filtering)
+
+Every OHLCV response includes optional `marketMeta` with session details to help UIs hide non‑working hours and holidays without a separate calendar call.
+
+Contract (additive)
+- `OHLCVResponse` now has:
+  - `marketMeta?: {
+      exchange?: string;              // e.g., "NSE", "BSE", "NYSE"
+      timezone: string;               // IANA, matches response_tz (e.g., "Asia/Kolkata")
+      tradingWeekdays: number[];      // ISO 1..7 (Mon..Sun), default [1,2,3,4,5]
+      sessionLocal: { start: string; end: string }; // HH:MM in local time (e.g., 09:15–15:30)
+      holidays?: string[];            // YYYY-MM-DD; may be empty
+      nonTradingDates?: string[];     // YYYY-MM-DD, best-effort
+    }`
+
+Example
+```
+{
+  "symbol": "INFY.NS",
+  "interval": "1d",
+  "adjust": "split",
+  "rows": [ /* ... */ ],
+  "marketMeta": {
+    "exchange": "NSE",
+    "timezone": "Asia/Kolkata",
+    "tradingWeekdays": [1,2,3,4,5],
+    "sessionLocal": { "start": "09:15", "end": "15:30" },
+    "holidays": [],
+    "nonTradingDates": ["2025-09-07"]
+  }
+}
+```
+
+Usage (UI)
+- Daily: exclude any date not in `tradingWeekdays`, and dates in `holidays`/`nonTradingDates`.
+- Intraday: filter bars to the `sessionLocal` window in `timezone` on the indicated weekdays.
+- Fallbacks: if `holidays` is empty, rely on gaps in data; if `exchange` is missing, still use `tradingWeekdays` and `sessionLocal`.
+
 ## Errors
 
 - 200: success; 400/422: invalid input; 404: missing data; 500: strategy/runtime error
