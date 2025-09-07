@@ -75,3 +75,44 @@ def trading_days(exchange: Optional[str], start: date, end: date) -> Optional[Li
         return list(pd.to_datetime(sched.index).date)
     except Exception:
         return None
+
+
+@lru_cache(maxsize=256)
+def session_hours(exchange: Optional[str], start: date, end: date) -> Optional[tuple[str, str, str]]:
+    """Return (startHH:MM, endHH:MM, timezone) for typical regular session within [start, end].
+    Uses exchange calendar. Returns None if unavailable.
+    """
+    try:
+        code = _pmc_code(exchange)
+        if not code:
+            return None
+        import pandas_market_calendars as mcal  # type: ignore
+        import pandas as pd
+        import pytz
+
+        cal = mcal.get_calendar(code)
+        sched = cal.schedule(start_date=start.isoformat(), end_date=end.isoformat())
+        if sched is None or sched.empty:
+            return None
+
+        # Determine timezone: prefer calendar tz if present, else sensible default
+        tzname = getattr(cal, "tz", None)
+        if not tzname:
+            # Fallback mapping
+            tzname = "Asia/Kolkata" if (exchange or "").upper() in {"NSE", "BSE"} else "UTC"
+        try:
+            tz = pytz.timezone(tzname)
+        except Exception:
+            tzname = "UTC"
+            tz = pytz.UTC
+
+        opens_local = pd.to_datetime(sched["market_open"]).dt.tz_convert(tz).dt.strftime("%H:%M").tolist()
+        closes_local = pd.to_datetime(sched["market_close"]).dt.tz_convert(tz).dt.strftime("%H:%M").tolist()
+
+        # Choose most common times within range
+        from collections import Counter
+        open_mode = Counter(opens_local).most_common(1)[0][0]
+        close_mode = Counter(closes_local).most_common(1)[0][0]
+        return open_mode, close_mode, tzname
+    except Exception:
+        return None

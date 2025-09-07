@@ -181,13 +181,14 @@ class MarketDataService:
 
     def _build_market_meta(self, symbol: str, interval: Interval, rows: list[OHLCVRow], response_tz: str) -> MarketMeta:
         exchange = self._infer_exchange(symbol)
+        # Try to get session hours and tz from calendar over the effective data range; fallback to heuristics
         session = self._default_session_for_exchange(exchange)
         market_tz = self._exchange_timezone(exchange)
 
         holidays: list[str] | None = None
         non_trading: list[str] | None = None
 
-        # Populate holidays for any interval when we have a date range from rows.
+        # Populate holidays and try calendar-based session hours when we have a date range.
         # Compute nonTradingDates only for daily bars (best-effort).
         try:
             if rows:
@@ -195,6 +196,16 @@ class MarketDataService:
                 ts_list = [pd.to_datetime(r.ts).date() for r in rows]
                 start_d = min(ts_list)
                 end_d = max(ts_list)
+                # Session hours (open/close) and tz from calendar
+                try:
+                    from app.core.holidays import session_hours as _session_hours
+                    sh = _session_hours(exchange, start_d, end_d)
+                    if sh is not None:
+                        open_hhmm, close_hhmm, tzname = sh
+                        session = MarketSession(start=open_hhmm, end=close_hhmm)
+                        market_tz = tzname
+                except Exception:
+                    pass
                 # Holidays via calendars/CSV within the data range
                 try:
                     from app.core.holidays import load_holidays
