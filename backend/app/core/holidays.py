@@ -13,6 +13,7 @@ from __future__ import annotations
 from functools import lru_cache
 from datetime import date
 from typing import List, Optional
+from zoneinfo import ZoneInfo
 import logging
 
 
@@ -78,9 +79,11 @@ def trading_days(exchange: Optional[str], start: date, end: date) -> Optional[Li
 
 
 @lru_cache(maxsize=256)
-def session_hours(exchange: Optional[str], start: date, end: date) -> Optional[tuple[str, str, str]]:
+def session_hours(exchange: Optional[str], start: date, end: date, prefer_tz: Optional[str] = None) -> Optional[tuple[str, str, str]]:
     """Return (startHH:MM, endHH:MM, timezone) for typical regular session within [start, end].
-    Uses exchange calendar. Returns None if unavailable.
+    Uses exchange calendar. If prefer_tz is provided (IANA), session times are
+    expressed in that timezone; otherwise uses the exchange calendar's tz or a
+    sensible fallback. Returns None if unavailable.
     """
     try:
         code = _pmc_code(exchange)
@@ -88,23 +91,44 @@ def session_hours(exchange: Optional[str], start: date, end: date) -> Optional[t
             return None
         import pandas_market_calendars as mcal  # type: ignore
         import pandas as pd
-        import pytz
 
         cal = mcal.get_calendar(code)
         sched = cal.schedule(start_date=start.isoformat(), end_date=end.isoformat())
         if sched is None or sched.empty:
             return None
 
-        # Determine timezone: prefer calendar tz if present, else sensible default
-        tzname = getattr(cal, "tz", None)
-        if not tzname:
+        # Determine timezone robustly (cal.tz can be a tzinfo or a name); allow override
+        tz = None
+        tzname: Optional[str] = None
+        if prefer_tz:
+            try:
+                tz = ZoneInfo(prefer_tz)
+                tzname = prefer_tz
+            except Exception:
+                tz = None
+                tzname = None
+        cal_tz = getattr(cal, "tz", None)
+        if tz is None and isinstance(cal_tz, str):
+            tzname = cal_tz
+            try:
+                tz = ZoneInfo(tzname)
+            except Exception:
+                tz = None
+        elif tz is None and cal_tz is not None:
+            # tzinfo-like object
+            try:
+                tzname = getattr(cal_tz, "zone", None) or getattr(cal_tz, "key", None) or str(cal_tz)
+            except Exception:
+                tzname = None
+            tz = cal_tz  # assume tzinfo-like
+        if tz is None:
             # Fallback mapping
             tzname = "Asia/Kolkata" if (exchange or "").upper() in {"NSE", "BSE"} else "UTC"
-        try:
-            tz = pytz.timezone(tzname)
-        except Exception:
-            tzname = "UTC"
-            tz = pytz.UTC
+            try:
+                tz = ZoneInfo(tzname)
+            except Exception:
+                tzname = "UTC"
+                tz = ZoneInfo("UTC")
 
         opens_local = pd.to_datetime(sched["market_open"]).dt.tz_convert(tz).dt.strftime("%H:%M").tolist()
         closes_local = pd.to_datetime(sched["market_close"]).dt.tz_convert(tz).dt.strftime("%H:%M").tolist()
@@ -113,6 +137,6 @@ def session_hours(exchange: Optional[str], start: date, end: date) -> Optional[t
         from collections import Counter
         open_mode = Counter(opens_local).most_common(1)[0][0]
         close_mode = Counter(closes_local).most_common(1)[0][0]
-        return open_mode, close_mode, tzname
+        return open_mode, close_mode, tzname or "UTC"
     except Exception:
         return None
