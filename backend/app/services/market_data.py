@@ -184,22 +184,41 @@ class MarketDataService:
         session = self._default_session_for_exchange(exchange)
         market_tz = self._exchange_timezone(exchange)
 
-        holidays: list[str] | None = None  # not populated yet
+        holidays: list[str] | None = None
         non_trading: list[str] | None = None
 
-        # Best-effort nonTradingDates for daily bars
+        # Populate holidays for any interval when we have a date range from rows.
+        # Compute nonTradingDates only for daily bars (best-effort).
         try:
-            if interval == Interval.d1 and rows:
-                # collect all dates in range and subtract present bar dates
+            if rows:
                 import pandas as pd
                 ts_list = [pd.to_datetime(r.ts).date() for r in rows]
                 start_d = min(ts_list)
                 end_d = max(ts_list)
-                all_days = pd.date_range(start=start_d, end=end_d, freq="D").date
-                present = set(ts_list)
-                # exclude weekends; remaining are potential non-trading dates
-                missing = [d for d in all_days if d not in present and d.isoweekday() <= 5]
-                non_trading = [d.isoformat() for d in missing]
+                # Holidays via calendars/CSV within the data range
+                try:
+                    from app.core.holidays import load_holidays
+                    holidays = load_holidays(exchange, start_d, end_d)
+                except Exception:
+                    holidays = None
+
+                if interval == Interval.d1:
+                    # Prefer authoritative calendar for non-trading weekdays
+                    try:
+                        from app.core.holidays import trading_days as _trading_days
+                        td = _trading_days(exchange, start_d, end_d)
+                    except Exception:
+                        td = None
+                    if td is not None:
+                        td_set = set(td)
+                        weekdays = [d for d in pd.date_range(start=start_d, end=end_d, freq="D").date if d.isoweekday() <= 5]
+                        non_trading = [d.isoformat() for d in weekdays if d not in td_set]
+                    else:
+                        # Fallback: infer from data gaps (best-effort)
+                        all_days = pd.date_range(start=start_d, end=end_d, freq="D").date
+                        present = set(ts_list)
+                        missing = [d for d in all_days if d not in present and d.isoweekday() <= 5]
+                        non_trading = [d.isoformat() for d in missing]
         except Exception:
             non_trading = None
 
