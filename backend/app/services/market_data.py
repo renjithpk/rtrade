@@ -1,5 +1,5 @@
 # app/services/market_data.py
-from datetime import datetime
+from datetime import datetime, timezone
 from app.schemas.market import Interval, Adjust, OHLCVResponse, OHLCVRow, Quote, MarketMeta, MarketSession
 from app.providers.base import MarketDataProvider
 from app.services.storage import parquet_cache  # <-- now exists
@@ -85,6 +85,12 @@ class MarketDataService:
         # canonicalize start/end to UTC ISO for cache key to avoid duplicates from different tz formats
         from app.core.timezone import to_utc_iso, parse_tz
 
+        # Allow special value to align timestamps to the exchange's local timezone
+        effective_response_tz = response_tz
+        if isinstance(response_tz, str) and response_tz.lower() in {"exchange", "market"}:
+            exch = self._infer_exchange(symbol)
+            effective_response_tz = self._exchange_timezone(exch)
+
         utc_start = to_utc_iso(start)
         utc_end = to_utc_iso(end)
         # include provider class name in cache key to avoid collisions when switching providers via header
@@ -99,13 +105,14 @@ class MarketDataService:
                 rows = [OHLCVRow(**r) for r in cached]
                 # convert timestamps to response_tz if needed
                 try:
-                    tzinfo = parse_tz(response_tz)
+                    tzinfo = parse_tz(effective_response_tz)
                 except Exception:
                     tzinfo = None
                 if tzinfo is not None:
                     for r in rows:
+                        # Normalize naive timestamps as UTC before converting
                         if r.ts.tzinfo is None:
-                            r.ts = r.ts.replace(tzinfo=None)
+                            r.ts = r.ts.replace(tzinfo=timezone.utc)
                         r.ts = r.ts.astimezone(tzinfo)
 
                 # Attach market metadata
@@ -125,13 +132,14 @@ class MarketDataService:
 
             # convert filtered rows' timestamps to response_tz before returning
             try:
-                tzinfo = parse_tz(response_tz)
+                tzinfo = parse_tz(effective_response_tz)
             except Exception:
                 tzinfo = None
             if tzinfo is not None:
                 for r in filtered:
+                    # Normalize naive timestamps as UTC before converting
                     if r.ts.tzinfo is None:
-                        r.ts = r.ts.replace(tzinfo=None)
+                        r.ts = r.ts.replace(tzinfo=timezone.utc)
                     r.ts = r.ts.astimezone(tzinfo)
 
             meta = self._build_market_meta(symbol, interval, filtered, response_tz)
@@ -147,17 +155,34 @@ class MarketDataService:
             return "NSE"
         if s.endswith(".BO") or s.endswith(".BSE"):
             return "BSE"
+        # Heuristic: plain alphabetic US tickers (e.g., AAPL, MSFT) -> US
+        if s.isalpha():
+            return "US"
         return None
 
     def _default_session_for_exchange(self, exchange: str | None) -> MarketSession:
         # Defaults: NSE/BSE hours; generic fallback 09:30-16:00
         if exchange in ("NSE", "BSE"):
             return MarketSession(start="09:15", end="15:30")
+        # US RTH
+        if exchange == "US":
+            return MarketSession(start="09:30", end="16:00")
+        # generic fallback
         return MarketSession(start="09:30", end="16:00")
+
+    def _exchange_timezone(self, exchange: str | None) -> str:
+        # Map known exchanges to their local IANA timezone
+        if exchange in ("NSE", "BSE"):
+            return "Asia/Kolkata"
+        if exchange == "US":
+            return "America/New_York"
+        # Fallback to UTC if unknown
+        return "UTC"
 
     def _build_market_meta(self, symbol: str, interval: Interval, rows: list[OHLCVRow], response_tz: str) -> MarketMeta:
         exchange = self._infer_exchange(symbol)
         session = self._default_session_for_exchange(exchange)
+        market_tz = self._exchange_timezone(exchange)
 
         holidays: list[str] | None = None  # not populated yet
         non_trading: list[str] | None = None
@@ -180,7 +205,7 @@ class MarketDataService:
 
         return MarketMeta(
             exchange=exchange,
-            timezone=response_tz,
+            timezone=market_tz,
             tradingWeekdays=[1, 2, 3, 4, 5],
             sessionLocal=session,
             holidays=holidays,
