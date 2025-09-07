@@ -20,7 +20,7 @@ def test_backtest_endpoint_smoke():
 		assert "metrics" in data and isinstance(data["metrics"], dict)
 from app.api.deps import get_market_service
 from app.services.market_data import MarketDataService
-from app.providers.csv_provider import CsvProvider
+from app.market.providers.csv_provider import CsvProvider
 from app.core.config import settings
 from pathlib import Path
 

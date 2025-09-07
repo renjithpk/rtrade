@@ -82,7 +82,7 @@ Minimal LocalProvider structure:
 Integration points:
 - MarketPage and BacktestPage hold `instances: IndicatorInstance[]` in state
 - Pass `instances` to Candle/Backtest charts
-- Charts call Provider.compute(rows, instances) and render results as Plotly traces
+- Charts call Provider.compute(rows, instances) and render results as chart series/lines
 
 ## Rendering
 
@@ -117,7 +117,7 @@ Example (trimmed)
   ]
 }
 ```
-Response
+Response (compute endpoint)
 ```json
 {
   "version": 1,
@@ -126,6 +126,10 @@ Response
   }
 }
 ```
+
+Note: Backtest responses will no longer embed full `indicators` series. Instead, backtests include
+`ohlcvRows` and `indicatorMeta` and clients should call `/api/v1/indicators/compute` with those
+rows and the metadata to obtain the full `IndicatorResult` objects for plotting.
 
 Contract notes
 - IndicatorResult must match `src/lib/indicators.types.ts` (id, params, kind, yAxis, x, lines[])

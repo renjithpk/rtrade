@@ -1,16 +1,15 @@
 # app/services/market_data.py
 from datetime import datetime, timezone
-from app.schemas.market import Interval, Adjust, OHLCVResponse, OHLCVRow, Quote, MarketMeta, MarketSession
-from app.providers.base import MarketDataProvider
+from app.schemas.market import Interval, Adjust, OHLCVResponse, OHLCVRow, Quote
+from app.market.base import MarketDataProvider
 from app.services.storage import parquet_cache  # <-- now exists
 import logging
 from pathlib import Path
 import duckdb
-from typing import List
+from typing import List, Any, Tuple
 from app.schemas.market import Symbol, SymbolSearchResponse, InstrumentType
 
 logger = logging.getLogger(__name__)
-
 class MarketDataService:
     def __init__(self, provider: MarketDataProvider, symbols_csv: str | Path | None = None):
         self.p = provider
@@ -115,9 +114,8 @@ class MarketDataService:
                             r.ts = r.ts.replace(tzinfo=timezone.utc)
                         r.ts = r.ts.astimezone(tzinfo)
 
-                # Attach market metadata
-                meta = self._build_market_meta(symbol, interval, rows, response_tz)
-                return OHLCVResponse(symbol=symbol, interval=interval, adjust=adjust, rows=rows, marketMeta=meta)
+                # Return rows-only response (marketMeta removed).
+                return OHLCVResponse(symbol=symbol, interval=interval, adjust=adjust, rows=rows)
 
             logger.info(f"[MarketDataService] Cache miss for {symbol} {interval.value} ({start}→{end}), calling provider")
             resp: OHLCVResponse = self.p.ohlcv(symbol, interval, start, end, adjust)
@@ -142,8 +140,8 @@ class MarketDataService:
                         r.ts = r.ts.replace(tzinfo=timezone.utc)
                     r.ts = r.ts.astimezone(tzinfo)
 
-            meta = self._build_market_meta(symbol, interval, filtered, response_tz)
-            return OHLCVResponse(symbol=symbol, interval=interval, adjust=adjust, rows=filtered, marketMeta=meta)
+            # Return rows-only response (marketMeta removed).
+            return OHLCVResponse(symbol=symbol, interval=interval, adjust=adjust, rows=filtered)
 
         except Exception as e:
             logger.exception(f"[MarketDataService] Error in ohlcv for {symbol}: {e}")
@@ -160,15 +158,15 @@ class MarketDataService:
             return "US"
         return None
 
-    def _default_session_for_exchange(self, exchange: str | None) -> MarketSession:
+    def _default_session_for_exchange(self, exchange: str | None) -> dict:
         # Defaults: NSE/BSE hours; generic fallback 09:30-16:00
         if exchange in ("NSE", "BSE"):
-            return MarketSession(start="09:15", end="15:30")
+            return {"start": "09:15", "end": "15:30"}
         # US RTH
         if exchange == "US":
-            return MarketSession(start="09:30", end="16:00")
+            return {"start": "09:30", "end": "16:00"}
         # generic fallback
-        return MarketSession(start="09:30", end="16:00")
+        return {"start": "09:30", "end": "16:00"}
 
     def _exchange_timezone(self, exchange: str | None) -> str:
         # Map known exchanges to their local IANA timezone
@@ -179,38 +177,7 @@ class MarketDataService:
         # Fallback to UTC if unknown
         return "UTC"
 
-    def _build_market_meta(self, symbol: str, interval: Interval, rows: list[OHLCVRow], response_tz: str) -> MarketMeta:
-        exchange = self._infer_exchange(symbol)
-        session = self._default_session_for_exchange(exchange)
-        market_tz = self._exchange_timezone(exchange)
-
-        holidays: list[str] | None = None  # not populated yet
-        non_trading: list[str] | None = None
-
-        # Best-effort nonTradingDates for daily bars
-        try:
-            if interval == Interval.d1 and rows:
-                # collect all dates in range and subtract present bar dates
-                import pandas as pd
-                ts_list = [pd.to_datetime(r.ts).date() for r in rows]
-                start_d = min(ts_list)
-                end_d = max(ts_list)
-                all_days = pd.date_range(start=start_d, end=end_d, freq="D").date
-                present = set(ts_list)
-                # exclude weekends; remaining are potential non-trading dates
-                missing = [d for d in all_days if d not in present and d.isoweekday() <= 5]
-                non_trading = [d.isoformat() for d in missing]
-        except Exception:
-            non_trading = None
-
-        return MarketMeta(
-            exchange=exchange,
-            timezone=market_tz,
-            tradingWeekdays=[1, 2, 3, 4, 5],
-            sessionLocal=session,
-            holidays=holidays,
-            nonTradingDates=non_trading,
-        )
+    # Market metadata generation was removed intentionally (no longer produced).
 
     def quote(self, symbol: str) -> Quote:
         logger.debug(f"[MarketDataService] Fetching quote for {symbol}")
@@ -259,7 +226,7 @@ class MarketDataService:
             ORDER BY symbol
             LIMIT ? OFFSET ?;
             """
-            params = (q_l, q_l, limit, offset)
+            params: tuple[Any, ...] = (q_l, q_l, limit, offset)
         else:
             sql = f"""
             WITH hits AS (
@@ -319,3 +286,15 @@ class MarketDataService:
             logger.exception(f"[MarketDataService] DuckDB search failed: {e}")
             # Propagate the error so the route can translate it into a 503 (same behavior as ohlcv)
             raise
+class DummyProvider(MarketDataProvider):
+    """Minimal in-memory provider used for local tests and CLI smoke checks.
+
+    Returns empty OHLCV data and a trivial quote. Not for production use.
+    """
+    def ohlcv(self, symbol: str, interval: Interval, start=None, end=None, adjust: Adjust = Adjust.split) -> OHLCVResponse:
+        # Return an empty OHLCVResponse compatible with MarketDataService expectations
+        return OHLCVResponse(symbol=symbol, interval=interval, adjust=adjust, rows=[])
+
+    def quote(self, symbol: str) -> Quote:
+        # Provide a minimal Quote object with reasonable defaults for testing
+        return Quote(symbol=symbol, last=0.0, bid=None, ask=None, bid_size=None, ask_size=None, open=None, high=None, low=None, prev_close=None, volume=None, ts=datetime.now())

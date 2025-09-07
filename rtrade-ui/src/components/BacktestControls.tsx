@@ -4,7 +4,7 @@ import type { Interval, Adjust, StrategyTemplate, StrategyParams } from "../feat
 import type { IndicatorDefinition, IndicatorInstance } from "../lib/indicators.types";
 import styles from "./BacktestControls.module.css";
 import SymbolSelector from "./SymbolSelector";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import Form from "@rjsf/core";
 import type { IChangeEvent } from "@rjsf/core";
 import validator from "@rjsf/validator-ajv8";
@@ -31,8 +31,6 @@ type Props = {
   strategyTemplate: StrategyTemplate;
   strategyParams: StrategyParams;
   initialCapital: number;
-  slippagePct: number;
-  commissionPerTrade: number;
 
   intervals: Interval[];
   strategyTemplates: StrategyTemplate[];
@@ -51,12 +49,11 @@ type Props = {
   onStrategyTemplateChange: (v: StrategyTemplate) => void;
   onStrategyParamsChange: (params: StrategyParams) => void;
   onInitialCapitalChange: (v: number) => void;
-  onSlippagePctChange: (v: number) => void;
-  onCommissionPerTradeChange: (v: number) => void;
 
   onQuickRange?: (r: QuickRange) => void;
   onRunBacktest?: () => void;
   onStopBacktest?: () => void;
+  onExportData?: () => void;
 
   isRunning?: boolean;
   error?: string | null;
@@ -64,6 +61,16 @@ type Props = {
 
 export default function BacktestControls(p: Props) {
   const log = useMemo(() => logger.ns("BacktestControls"), []);
+  
+  // Helper to filter out legacy stake parameter
+  const filterOutStake = useCallback((params: Record<string, unknown>): Record<string, unknown> => {
+    const { stake, ...filtered } = params;
+    if (stake !== undefined) {
+      log.debug("filtered out legacy stake parameter", { stake });
+    }
+    return filtered;
+  }, [log]);
+  
   // Modal state for JSON-schema-based params editor
   const [isParamsOpen, setParamsOpen] = useState(false);
   const [formData, setFormData] = useState<Record<string, unknown>>({});
@@ -91,7 +98,8 @@ export default function BacktestControls(p: Props) {
   // (preview remains driven by p.strategyParams from parent)
   useEffect(() => {
     const hasParams = p.strategyParams && Object.keys(p.strategyParams).length > 0;
-    const defaults = (p.strategyDefaults?.[p.strategyTemplate] as Record<string, unknown> | undefined) ?? {};
+    const rawDefaults = (p.strategyDefaults?.[p.strategyTemplate] as Record<string, unknown> | undefined) ?? {};
+    const defaults = filterOutStake(rawDefaults);
     if (!hasParams) {
       log.debug("prefill formData on template change", {
         template: p.strategyTemplate,
@@ -105,19 +113,18 @@ export default function BacktestControls(p: Props) {
         paramKeys: Object.keys(p.strategyParams as Record<string, unknown>)
       });
     }
-  }, [p.strategyTemplate]);
+  }, [p.strategyTemplate, filterOutStake]);
 
   // Trace critical prop changes
   useEffect(() => {
     const req = Array.isArray((schema as any)?.required) ? (schema as any).required : [];
-    log.debug("props", {
+    log.debug("strategy context", {
       template: p.strategyTemplate,
-      schemaHas: schema ? "yes" : "no",
+      hasSchema: !!schema,
       required: req,
-      paramsKeys: Object.keys((p.strategyParams || {}) as Record<string, unknown>),
-      defaultsKeys: Object.keys(((p.strategyDefaults?.[p.strategyTemplate] as Record<string, unknown>) ?? {}))
+      paramsCount: Object.keys((p.strategyParams || {}) as Record<string, unknown>).length
     });
-  }, [p.strategyTemplate, p.strategyParams, schema]);
+  }, [p.strategyTemplate, p.strategyParams, schema, log]);
 
   // -------- Indicator Manager (embedded grid) --------
   const [selIndicatorId, setSelIndicatorId] = useState<string>(p.indicatorCatalog[0]?.id ?? "");
@@ -383,10 +390,12 @@ export default function BacktestControls(p: Props) {
                 title="Edit parameters"
                 aria-label="Edit parameters"
                 onClick={() => {
-                  const defaults = (p.strategyDefaults?.[p.strategyTemplate] as Record<string, unknown> | undefined) ?? {};
-                  const current = (p.strategyParams && Object.keys(p.strategyParams).length > 0)
+                  const rawDefaults = (p.strategyDefaults?.[p.strategyTemplate] as Record<string, unknown> | undefined) ?? {};
+                  const defaults = filterOutStake(rawDefaults);
+                  const rawCurrent = (p.strategyParams && Object.keys(p.strategyParams).length > 0)
                     ? (p.strategyParams as Record<string, unknown>)
-                    : defaults;
+                    : rawDefaults;
+                  const current = filterOutStake(rawCurrent);
                   log.debug("open modal", {
                     template: p.strategyTemplate,
                     source: (p.strategyParams && Object.keys(p.strategyParams).length > 0) ? "current" : "defaults",
@@ -401,7 +410,7 @@ export default function BacktestControls(p: Props) {
           </div>
         </div>
 
-        {/* Capital & costs + Run/Stop (inline) */}
+        {/* Capital & Run/Stop (inline) */}
         <div className={styles.gridCapital}>
           <div className={`${styles.field} ${styles.capitalField}`}>
             <label className={styles.fieldLabel}>Initial</label>
@@ -415,32 +424,17 @@ export default function BacktestControls(p: Props) {
             />
           </div>
 
-          <div className={`${styles.field} ${styles.paramField}`}>
-            <label className={styles.fieldLabel}>Slip (%)</label>
-            <input
-              type="number"
-              value={p.slippagePct}
-              onChange={(e) => p.onSlippagePctChange(Number(e.target.value))}
-              className={`${styles.field__input} ${styles.narrowInput}`}
-              min="0"
-              max="5"
-              step="0.01"
-            />
-          </div>
-
-          <div className={`${styles.field} ${styles.paramField}`}>
-            <label className={styles.fieldLabel}>Comm</label>
-            <input
-              type="number"
-              value={p.commissionPerTrade}
-              onChange={(e) => p.onCommissionPerTradeChange(Number(e.target.value))}
-              className={`${styles.field__input} ${styles.narrowInput}`}
-              min="0"
-              step="0.1"
-            />
-          </div>
-
           <div className={styles.actionsInline}>
+            {p.onExportData && (
+              <button
+                type="button"
+                onClick={p.onExportData}
+                className={styles.editBtn}
+                title="View OHLCV data and backtest results as JSON in new tab"
+              >
+                View JSON
+              </button>
+            )}
             {p.isRunning ? (
               <button
                 type="button"
@@ -481,11 +475,13 @@ export default function BacktestControls(p: Props) {
                   validator={validator}
                   onChange={(e: IChangeEvent<unknown>) => { setFormData(e.formData as Record<string, unknown>); }}
                   onSubmit={(e: IChangeEvent<unknown>) => {
+                    const rawParams = e.formData as Record<string, unknown>;
+                    const filteredParams = filterOutStake(rawParams);
                     log.debug("save params", {
                       template: p.strategyTemplate,
-                      keys: Object.keys((e.formData as Record<string, unknown>) || {})
+                      keys: Object.keys(filteredParams)
                     });
-                    p.onStrategyParamsChange(e.formData as StrategyParams);
+                    p.onStrategyParamsChange(filteredParams as StrategyParams);
                     setParamsOpen(false);
                   }}
                   onError={() => {
@@ -502,7 +498,8 @@ export default function BacktestControls(p: Props) {
                       type="button"
                       className={styles.modalBtn}
                       onClick={() => {
-                        const defaults = (p.strategyDefaults?.[p.strategyTemplate] as Record<string, unknown> | undefined) ?? {};
+                        const rawDefaults = (p.strategyDefaults?.[p.strategyTemplate] as Record<string, unknown> | undefined) ?? {};
+                        const defaults = filterOutStake(rawDefaults);
                         log.debug("reset to defaults", {
                           template: p.strategyTemplate,
                           defaultsKeys: Object.keys(defaults)

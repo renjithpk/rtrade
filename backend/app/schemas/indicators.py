@@ -43,6 +43,7 @@ class IndicatorResult(BaseModel):
     yAxis: str = "price"    # price | separate | percent (hint)
     x: list[datetime]
     lines: list[IndicatorLine]
+    seriesId: str | None = None
 
 
 class IndicatorsComputeRequest(BaseModel):

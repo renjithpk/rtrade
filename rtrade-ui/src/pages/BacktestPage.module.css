@@ -46,7 +46,7 @@
   padding: var(--space-sm);
   background: var(--chart-bg);
   min-height: 420px; /* ensure visible space for the chart */
-  /* Reserve explicit height to avoid CLS while Plotly hydrates */
+  /* Reserve explicit height to avoid CLS while chart library initializes */
   contain: layout paint;
 }
 

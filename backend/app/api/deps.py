@@ -1,9 +1,9 @@
 # app/api/deps.py
 from fastapi import Depends, Request
 from app.services.market_data import MarketDataService
-from app.providers.yahoo_provider import YahooProvider
+from app.market.providers.yahoo_provider import YahooProvider
 from app.services.backtest import BacktestService
-from app.providers.csv_provider import CsvProvider
+from app.market.providers.csv_provider import CsvProvider
 from app.core.config import settings
 
 def get_market_service(request: Request) -> MarketDataService:

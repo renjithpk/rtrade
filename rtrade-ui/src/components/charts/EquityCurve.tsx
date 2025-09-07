@@ -1,6 +1,7 @@
-import LazyPlot from './LazyPlot';
+import LightweightChart from './LightweightChart';
 import { useMemo } from 'react';
 import type { EquityPoint } from '../../features/market/types';
+import type { SeriesData } from './LightweightChart';
 
 export default function EquityCurve({
   series,
@@ -9,10 +10,24 @@ export default function EquityCurve({
   series: EquityPoint[];
   title?: string;
 }) {
-  const data = useMemo(() => ({
-    x: series.map(p => p.ts),
-    y: series.map(p => p.equity),
-  }), [series]);
+  const chartSeries = useMemo(() => {
+    if (!series?.length) return [];
+    
+    const lineData = series.map(p => ({
+      time: Math.floor(new Date(p.ts).getTime() / 1000) as any,
+      value: p.equity,
+    }));
+
+    const chartSeries: SeriesData[] = [{
+      type: 'line',
+      data: lineData,
+      name: 'Equity',
+      color: '#42A5F5',
+      lineWidth: 2,
+    }];
+
+    return chartSeries;
+  }, [series]);
 
   if (!series?.length) {
     return (
@@ -26,32 +41,28 @@ export default function EquityCurve({
   }
 
   return (
-  <LazyPlot
-      data={[{
-        x: data.x,
-        y: data.y,
-        type: 'scatter',
-        mode: 'lines',
-        name: 'Equity',
-        line: { color: '#42A5F5', width: 2 },
-        hovertemplate: `<b>Equity</b><br>Date: %{x}<br>Value: %{y:.2f}<extra></extra>`
-      } as any]}
-      layout={{
-        autosize: true,
-        margin: { l: 40, r: 20, t: 20, b: 24, pad: 2 },
-        plot_bgcolor: '#181818',
-        paper_bgcolor: '#181818',
-        font: { color: '#eee' },
-        xaxis: { type: 'date', gridcolor: '#333', linecolor: '#555' },
-        yaxis: { gridcolor: '#333', linecolor: '#555', tickformat: ',.0f' },
-        hovermode: 'x',
-        showlegend: false,
-        title: { text: title, x: 0, xanchor: 'left', font: { size: 12, color: '#ccc' } },
-        uirevision: 'equity-curve'
-      }}
-      useResizeHandler
-      style={{ width: '100%', height: '100%' }}
-      config={{ displayModeBar: true, displaylogo: false }}
-    />
+    <div style={{ width: '100%', height: '100%', position: 'relative' }}>
+      {title && (
+        <div style={{
+          position: 'absolute',
+          top: 8,
+          left: 8,
+          zIndex: 1,
+          color: '#ccc',
+          fontSize: 12,
+          fontWeight: 500,
+        }}>
+          {title}
+        </div>
+      )}
+      <LightweightChart
+        series={chartSeries}
+        backgroundColor="#181818"
+        textColor="#eee"
+        gridColor="#333"
+        showVolume={false}
+        style={{ width: '100%', height: '100%' }}
+      />
+    </div>
   );
 }

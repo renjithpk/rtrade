@@ -1,91 +1,129 @@
-## Add a Strategy (2‑minute guide)
+## Add a Strategy (class-based discovery)
 
-Goal: Drop one file into `app/strategies/` and it’s auto‑discovered. No service edits.
+Goal: Drop one file into `app/strategies/` and it’s auto‑discovered by the class-based discovery system. No service edits.
 
-What you implement
-1) Params model (Pydantic) — extend `StrategyCommonParams` for shared knobs.
-2) Adapter function — `run(params, rows) -> { equity: [...], trades: [...] }`.
-3) Register it — `@register("your-template", params_model=YourParams, description="...")`.
+Overview
+ - New approach: strategies are implemented as subclasses of `app.strategies.base.Strategy`.
+ - Discovery will automatically find `Strategy` subclasses in `app.strategies` and expose them to the API UI endpoints.
+ - Each strategy class must declare minimal metadata so the UI can build a request template and JSON schema.
 
-Minimal template (copy/paste)
+Contract (what you must provide)
+ 1) A Pydantic params model for your strategy parameters. It should extend `StrategyCommonParams` from `app.schemas.backtest` to inherit common knobs such as `commission_bps` and `stake`.
+ 2) A `Strategy` subclass that implements `on_bar(self, bar: Bar)`. Use `self.emit_signal(ts, action, price, **metadata)` to record signals.
+ 3) Class metadata: each strategy class must expose the following class attributes:
+	- `template: str` — canonical template name (e.g. "sma-crossover")
+	- `params_model: type` — the Pydantic model class for params
+	- `description: str | None` — short description for the UI (optional)
+
+Minimal example
 ```python
 from datetime import datetime
-from typing import Any, List, Dict
+from typing import Optional
 import pandas as pd
-from pydantic import BaseModel, Field
-from app.schemas.market import Interval
+from pydantic import Field
 from app.schemas.backtest import StrategyCommonParams
-from app.strategies.registry import register
+from app.strategies.base import Strategy, StrategyAction, Bar
 
 
 class RSIPullbackParams(StrategyCommonParams):
-    symbol: str
-    cash: float = Field(100000, ge=0, description="Starting capital")
-    period: int = Field(14, ge=2, description="RSI lookback")
-    oversold: int = Field(30, ge=1, le=50)
-    overbought: int = Field(70, ge=50, le=99)
-    start: datetime | None = None
-    end: datetime | None = None
-    interval: Interval = Interval.d1
+	symbol: str
+	cash: float = Field(100000, ge=0, description="Starting capital")
+	period: int = Field(14, ge=2, description="RSI lookback")
+	oversold: int = Field(30, ge=1, le=50)
+	overbought: int = Field(70, ge=50, le=99)
 
 
-@register("rsi-pullback", params_model=RSIPullbackParams, description="RSI oversold bounce")
-def run(params: RSIPullbackParams, rows: List[Dict[str, Any]]) -> Dict[str, Any]:
-    df = pd.DataFrame(rows)
-    if df.empty:
-        return {"params": params.model_dump(), "equity": [], "trades": []}
-    df["ts"], df["c"] = pd.to_datetime(df["ts"]), df["c"].astype(float)
-    df.sort_values("ts", inplace=True)
-    # TODO: signals + simulation → build equity/trades
-    return {"params": params.model_dump(), "equity": [], "trades": []}
+class RSIPullbackStrategy(Strategy):
+	# discovery metadata
+	template = "rsi-pullback"
+	params_model = RSIPullbackParams
+	description = "RSI oversold bounce"
+
+	def __init__(self, symbol: str, period: int = 14):
+		super().__init__(symbol)
+		self.period = period
+
+	def on_bar(self, bar: Bar) -> None:
+		# simple example: emit BUY on first bar with oversold placeholder
+		ts = bar["ts"]
+		if isinstance(ts, str):
+			ts = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+		price = float(bar["c"])
+		# placeholder logic: first bar -> buy
+		if not self.signals:
+			self.emit_signal(ts, StrategyAction.BUY, price, reason="first_bar")
 ```
 
-Drop this file under `app/strategies/`. Autodiscovery makes the template `rsi-pullback` available.
+Signals
+ - Add signals via `self.emit_signal(ts, action, price, **metadata)` inside `on_bar`.
+ - `action` must be a `StrategyAction` (BUY, SELL, CLOSE) or the equivalent string.
+ - Callers (the backtest engine) will convert emitted SignalData into engine signals.
 
-Adapter contract
-- Signature: `def run(params: ParamsModel, rows: list[dict]) -> dict`
-- Return keys:
-  - `equity`: list of `{ ts, equity }`
-  - `trades`: list with `{ id, entryTs, exitTs?, entryPrice, exitPrice?, size, pnl?, side, status }`
-
-API contract (cheatsheet)
-- Run backtest (POST `/api/v1/backtest`)
-  - Top‑level: `symbol`, `interval`, `startDate`, `endDate`, `initialCapital`, `response_tz`
-  - Strategy: `{ "template": "your-template", "params": { ... } }`
-    - Common params (inherit via `StrategyCommonParams`): `commission_bps`, `stake`
-    - Strategy params: your fields (e.g., `fast`, `slow`)
-
-Example request
-```
+Params injection and API contract
+ - Top-level backtest fields (`symbol`, `initialCapital`, `startDate`, `endDate`, `interval`, `response_tz`) are provided by the POST body to `/api/v1/backtest` and will be injected into the strategy params before running the strategy.
+ - Do not repeat `symbol`, `cash` (initialCapital), `start`, `end`, or `interval` inside `strategy.params` in the request; top-level values take precedence.
+ - Example request shape (unchanged):
+```json
 {
   "symbol": "INFY.NS",
   "interval": "1d",
   "startDate": null,
   "endDate": null,
   "strategy": {
-    "template": "sma-crossover",
-    "params": {"commission_bps": 5, "stake": 1, "fast": 5, "slow": 10}
+	"template": "rsi-pullback",
+	"params": {"commission_bps": 5, "stake": 1, "period": 14}
   },
   "initialCapital": 100000,
   "response_tz": "Asia/Kolkata"
 }
 ```
 
-Parameter rules
-- Don’t include `symbol`, `cash`, `start`, `end`, `interval` inside `strategy.params` — they’re injected from the top‑level (`cash` = `initialCapital`).
-- If duplicated, top‑level wins. Params are validated by your Pydantic model.
+Discovery & UI
+ - The API endpoints remain the same, but discovery now enumerates class-based strategies.
+ - `GET /api/v1/backtest/strategies` returns minimal listing `{ strategies: [{ name, description, requestTemplate }] }`.
+ - `GET /api/v1/backtest/strategies/templates` returns templates used by the UI: `{ templates: [{ template, version, params, paramOrder }] }`.
+ - When `view=full` is requested the API will include JSON schema generated from the Pydantic `params_model`.
 
-Discovery for UI
-- Minimal listing (default): `GET /api/v1/backtest/strategies` → `{ strategies: [{ name, description, requestTemplate }] }`
-- Templates (UI‑ready): `GET /api/v1/backtest/strategies/templates` → `{ templates: [{ template, version, params, paramOrder }] }`
-- Full (on demand): `GET /api/v1/backtest/strategies?view=full` (includes schemas for advanced tooling).
+Response shape (engine)
+ - Backtest response includes `equitySeries`, `trades`, and `metrics` as before. Implementations should return consistent shapes, but the engine will always normalise Strategy signals into the canonical `trades` + `equitySeries` output.
 
-Response shape
-- `trades`: list of trades (see fields above)
-- `equitySeries`: list of `{ ts, equity }`
-- `metrics`: `{ netProfit, maxDrawdown?, winRate, totalTrades, avgTrade, winTrades, lossTrades, largestWin, largestLoss, CAGR? }`
+Developer tips
+ - Keep `Field(..., description="...")` on Pydantic fields: descriptions are surfaced in the UI when `view=full`.
+ - For quick debugging you can run strategies locally by importing the class and calling `app.backtest.strategy_runner.run_strategy` with a CSV/rows list.
+ - Avoid heavy imports at module top-level that require optional packages unless they are present; discovery imports all modules under `app.strategies` and failing imports will be skipped.
 
-Dev tips
-- Offline runs: add headers `X-Provider: csv` and optionally `X-Data-Dir: app/data/datasets`.
-- Keep param Field descriptions — they show up in JSON schema (useful when `view=full`).
+Indicators & auto-attach
+- The framework supports lightweight indicators that can be created inside a strategy and registered with `self.register_indicator(ind)` so the backtest runner will call `ind.on_new_bar(bar_index, bar)` automatically.
+- Auto-attach behaviour: when an indicator object exposes a `data` attribute and it is currently `None`, calling `self.register_indicator(indicator)` will attempt to set `indicator.data = self.data` if the strategy exposes a `data` attribute. This lets strategy authors write compact initialization code such as:
+
+```python
+class MyStrategy(Strategy):
+	def __init__(self, symbol: str, data: object | None = None):
+		super().__init__(symbol)
+		# expose the primary feed so indicators without explicit data auto-attach
+		if data is not None:
+			self.data = data
+
+		# create indicators without passing a series; register them
+		self.sma_fast = SMA(period=10)
+		self.sma_slow = SMA(period=30)
+		self.register_indicator(self.sma_fast)
+		self.register_indicator(self.sma_slow)
+```
+
+- Explicit data is still supported; pass a series to the indicator constructor when you want it to use a different feed:
+
+```python
+self.sma = SMA(self.data.close, period=20)  # explicit series
+```
+
+- Runtime behaviour: the backtest runner updates all registered indicators before calling your strategy's `on_bar()` method. That means indicators will have received the latest bar when `on_bar()` runs and you can safely read `indicator[0]` (current) and `indicator[-1]` (previous) inside `on_bar()` - subject to warm-up checks (`indicator.is_ready()`).
+
+Notes
+ - The old decorator-based registration approach was intentionally removed: implement strategies as classes with the metadata described above.
+ - If you need helpers to surface extra UI metadata (per-param UI hints), add a `ui_schema` attribute on the params model or augment the discovery metadata; the discovery code will prefer Pydantic JSON schema when available.
+
+That's it — drop a file in `app/strategies/` implementing the above contract and it will be picked up automatically.
+
+
 

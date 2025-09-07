@@ -1,114 +1,126 @@
-"""SMA Crossover strategy (registry-registered adapter).
+"""Typed SMA Crossover strategy implemented as a Strategy subclass.
 
-Template: "sma-crossover"
-Params model: SMACrossParams (inherits StrategyCommonParams: commission_bps, stake)
-Adapter signature: (params_model, rows) -> dict
+This replaces the previous function-adapter approach with a clean class-based
+implementation that emits typed SignalData objects consumed by BacktestEngine.
 """
+from __future__ import annotations
 
-from typing import List, Dict, Any
+from dataclasses import dataclass
+from typing import Iterable
 import pandas as pd
-from app.schemas.backtest import SMACrossParams
-from app.strategies.registry import register
+from datetime import datetime
+from pydantic import Field
+from app.schemas.backtest import StrategyCommonParams
+from app.schemas.market import Interval
+from app.strategies.base import Strategy, SignalData, StrategyAction, Bar
 
 
-def _sma(series: pd.Series, window: int) -> pd.Series:
-	return series.rolling(window=window, min_periods=window).mean()
+class SMACrossParams(StrategyCommonParams):
+    symbol: str
+    cash: float = Field(100000, ge=0)
+    fast: int = Field(10, ge=1)
+    slow: int = Field(30, ge=2)
+    start: datetime | None = None
+    end: datetime | None = None
+    interval: Interval = Interval.d1
 
 
-@register(
-	"sma-crossover",
-	params_model=SMACrossParams,
-	description=(
-		"Simple moving average crossover strategy. Buys when fast SMA crosses above slow;"
-		" closes when fast drops below slow."
-	),
-)
-def run(params: SMACrossParams, rows: List[Dict[str, Any]]) -> Dict[str, Any]:
-	# Defensive: empty input → empty output
-	if not rows:
-		return {"params": params.model_dump(), "equity": [], "trades": []}
+from typing import Any
+import logging
 
-	df = pd.DataFrame(rows)
-	df["ts"] = pd.to_datetime(df["ts"])  # preserve tz if present
-	df.sort_values("ts", inplace=True)
-	df.set_index("ts", inplace=True)
+def _sma(series: Any, window: int) -> pd.Series:
+    # Accept Series or DataFrame-like objects; pandas typing can be loose here.
+    return series.rolling(window=window, min_periods=window).mean()
 
-	fast = int(params.fast)
-	slow = int(params.slow)
-	cash = float(params.cash)
-	stake = int(params.stake)
-	commission_bps = float(params.commission_bps)
 
-	df["sma_fast"] = _sma(df["c"], fast)
-	df["sma_slow"] = _sma(df["c"], slow)
+class SMACrossStrategy(Strategy):
+    """SMA crossover strategy: buy when fast crosses above slow, sell when opposite."""
 
-	position = 0
-	entry_price = None
-	trades: List[Dict[str, Any]] = []
-	equity_series: List[Dict[str, Any]] = []
-	equity = cash
+    def __init__(self, symbol: str, fast: int = 10, slow: int = 30, data: object | None = None):
+        super().__init__(symbol)
+        # If the caller provides a primary data feed, expose it on the
+        # strategy instance so indicators registered without explicit data
+        # will be auto-attached by `register_indicator`.
+        if data is not None:
+            # store primary data feed for auto-attach
+            self.data = data
+        self.fast = fast
+        self.slow = slow
+        # indicators: fast and slow SMA attached to this strategy
+        from app.indicators.sma import SMA
+        # Create SMA indicators without passing data so they rely on auto-attach
+        # behaviour from Strategy.register_indicator when `self.data` exists.
+        self._sma_fast = SMA(period=self.fast)
+        self._sma_slow = SMA(period=self.slow)
+        # register so the runner will call on_new_bar for these indicators
+        self.register_indicator(self._sma_fast)
+        self.register_indicator(self._sma_slow)
+        self._logger = logging.getLogger(f"app.strategies.{self.__class__.__name__}")
 
-	for ts, row in df.iterrows():
-		price = float(row["c"])  # close price
-		sf = row["sma_fast"]
-		ss = row["sma_slow"]
+    # discovery metadata for the class-based registry
+    template = "sma-crossover"
+    params_model = SMACrossParams
+    description = (
+        "SMA crossover strategy. Generates BUY signals when fast SMA crosses above slow;"
+        " SELL signals when fast drops below slow."
+    )
 
-		# record MTM equity each bar
-		mtm = equity + position * stake * price
-		equity_series.append({"ts": ts.to_pydatetime(), "equity": float(mtm)})
+    def on_bar(self, bar: Bar) -> None:
+        # Keep a lightweight list of raw bars for timestamp history
+        if not hasattr(self, "_bars_json"):
+            self._bars_json: list[dict] = []
+        primitive = bar.model_dump(mode="json")
+        self._bars_json.append(primitive)
 
-		# can only generate signals when both SMAs exist
-		if pd.isna(sf) or pd.isna(ss):
-			continue
+        # Ensure we have at least two bars to evaluate a crossover
+        if len(self._bars_json) < 2:
+            return
 
-		# golden cross: fast crosses above slow -> buy if flat
-		if position == 0 and sf > ss:
-			position = 1
-			entry_price = price
-			trades.append({
-				"id": f"t{len(trades)+1}",
-				"entryTs": ts.to_pydatetime(),
-				"entryPrice": price,
-				"size": stake,
-				"side": "long",
-				"status": "open",
-			})
-		# death cross: fast below slow -> sell/close if long
-		elif position == 1 and sf < ss:
-			position = 0
-			exit_price = price
-			gross_pnl = (exit_price - (entry_price or exit_price)) * stake
-			comm = (commission_bps / 10000.0) * (exit_price + (entry_price or exit_price)) * stake
-			pnl = gross_pnl - comm
-			# close last open trade
-			for t in reversed(trades):
-				if t["status"] == "open":
-					t["exitTs"] = ts.to_pydatetime()
-					t["exitPrice"] = exit_price
-					t["pnl"] = float(pnl)
-					t["status"] = "closed"
-					break
-			equity += pnl
-			entry_price = None
+        # Read current and previous SMA values from indicators.
+        try:
+            sf = self._sma_fast[0]
+            ss = self._sma_slow[0]
+            psf = self._sma_fast[-1]
+            pss = self._sma_slow[-1]
+        except IndexError:
+            return
 
-	# If open at the end, mark-to-market close at last price
-	if position == 1 and len(df) > 0:
-		ts = df.index[-1]
-		last_price = float(df.iloc[-1]["c"])
-		gross_pnl = (last_price - (entry_price or last_price)) * stake
-		comm = (commission_bps / 10000.0) * (last_price + (entry_price or last_price)) * stake
-		pnl = gross_pnl - comm
-		for t in reversed(trades):
-			if t["status"] == "open":
-				t["exitTs"] = ts.to_pydatetime()
-				t["exitPrice"] = last_price
-				t["pnl"] = float(pnl)
-				t["status"] = "closed"
-				break
-		equity += pnl
+        # If any value is None or NaN, skip
+        import math
 
-	return {
-		"params": params.model_dump(),
-		"equity": equity_series,
-		"trades": trades,
-	}
+        ts_str = self._bars_json[-1]["ts"]
+        price = float(primitive.get("c", primitive.get("close", 0.0)))
+
+        # Log current SMA values for debugging
+        try:
+            self._logger.debug(
+                "sma_check ts=%s idx=%s sf=%s ss=%s psf=%s pss=%s price=%s",
+                ts_str,
+                len(self._bars_json) - 1,
+                sf,
+                ss,
+                psf,
+                pss,
+                price,
+            )
+        except Exception:
+            pass
+
+        if sf is None or ss is None or psf is None or pss is None:
+            return
+        if math.isnan(sf) or math.isnan(ss) or math.isnan(psf) or math.isnan(pss):
+            return
+
+        # Generate BUY
+        if psf <= pss and sf > ss:
+            # Use the latest bar timestamp
+            ts = pd.to_datetime(self._bars_json[-1]["ts"]).to_pydatetime()
+            self._logger.info("emit BUY ts=%s price=%s sf=%s ss=%s psf=%s pss=%s", ts, price, sf, ss, psf, pss)
+            self.emit_signal(ts, StrategyAction.BUY, price, fast_sma=float(sf), slow_sma=float(ss))
+
+        # Generate SELL
+        if psf >= pss and sf < ss:
+            ts = pd.to_datetime(self._bars_json[-1]["ts"]).to_pydatetime()
+            self._logger.info("emit SELL ts=%s price=%s sf=%s ss=%s psf=%s pss=%s", ts, price, sf, ss, psf, pss)
+            self.emit_signal(ts, StrategyAction.SELL, price, fast_sma=float(sf), slow_sma=float(ss))
+

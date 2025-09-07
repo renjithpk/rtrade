@@ -6,8 +6,8 @@ from app.core.config import settings
 from app.api.v1 import routes_backtest, routes_market
 from app.api.v1 import routes_indicators
 from app.services.market_data import MarketDataService
-from app.providers.yahoo_provider import YahooProvider
-from app.providers.csv_provider import CsvProvider
+from app.market.providers.yahoo_provider import YahooProvider
+from app.market.providers.csv_provider import CsvProvider
 
 import logging
 

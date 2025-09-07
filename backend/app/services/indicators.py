@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Tuple, Any
+from typing import Tuple, Any, cast
 import inspect
 
 from app.schemas.indicators import (
@@ -14,30 +14,46 @@ from app.schemas.indicators import (
 
 import pandas as _pd  # type: ignore
 import pandas_ta as _ta  # type: ignore
+import hashlib
+import json
 
 
 def _sma(closes: list[float], period: int) -> list[float | None]:
     s = _pd.Series(closes, dtype=float)
     y = _ta.sma(s, length=period)
+    if y is None:
+        return cast(list[float | None], [None] * len(closes))
     return [None if _pd.isna(v) else float(v) for v in y.tolist()]
 
 
 def _ema(closes: list[float], period: int) -> list[float | None]:
     s = _pd.Series(closes, dtype=float)
     y = _ta.ema(s, length=period)
+    if y is None:
+        return cast(list[float | None], [None] * len(closes))
     return [None if _pd.isna(v) else float(v) for v in y.tolist()]
 
 
 def _bollinger(closes: list[float], period: int, mult: float) -> Tuple[list[float | None], list[float | None], list[float | None]]:
     s = _pd.Series(closes, dtype=float)
-    bb = _ta.bbands(s, length=period, std=mult)
+    from typing import Any, cast
+    bb = _ta.bbands(s, length=period, std=cast(Any, mult))
     if bb is None or bb.empty:
         n = len(closes)
-        return [None] * n, [None] * n, [None] * n
+        return (
+            cast(list[float | None], [None] * n),
+            cast(list[float | None], [None] * n),
+            cast(list[float | None], [None] * n),
+        )
     low = bb.get(bb.columns[0])
     mid = bb.get(bb.columns[1])
     up = bb.get(bb.columns[2])
-    tolist = lambda ser: [None if _pd.isna(v) else float(v) for v in ser.tolist()]
+    def tolist(ser: _pd.Series | None) -> list[float | None]:
+        if ser is None:
+            # mypy/pyright infer [None] as list[None]; cast to the annotated union type
+            return cast(list[float | None], [None] * len(closes))
+        return [None if _pd.isna(v) else float(v) for v in ser.tolist()]
+
     return tolist(mid), tolist(up), tolist(low)
 
 
@@ -135,9 +151,10 @@ def compute_indicator_registry(df: _pd.DataFrame, x: list[Any], rows: list[OHLCV
     if not cfg:
         return None, ErrorItem(key=inst.key, code="unknown_indicator", message=f"Unknown indicator id: {inst.id}")
 
-    price_field = str(inst.params.get("priceField", "c")).lower() if isinstance(inst.params, dict) else "c"
+    # IndicatorInstance.params is a dict[str, Any]; use it directly.
+    price_field = str(inst.params.get("priceField", "c")).lower()
     close_series = _series_from_rows(rows, price_field)
-    params = _translate_params(inst.params if isinstance(inst.params, dict) else {})
+    params = _translate_params(inst.params)
 
     try:
         res = _call_ta(cfg["fn"], cfg.get("mode", "series"), df, close_series, params)
@@ -155,13 +172,22 @@ def compute_indicator_registry(df: _pd.DataFrame, x: list[Any], rows: list[OHLCV
                 y = [None if _pd.isna(v) else float(v) for v in ser.tolist()]
                 lines.append(IndicatorLine(name=str(col), y=y))
 
+        # Compute deterministic seriesId from timestamps + params for client caching/dedupe
+        try:
+            x_iso = [str(v) for v in x]
+            hash_input = json.dumps({"x": x_iso, "params": {**inst.params, "priceField": price_field}}, sort_keys=True, separators=(',', ':'), default=str)
+            series_id = hashlib.sha256(hash_input.encode('utf-8')).hexdigest()
+        except Exception:
+            series_id = None
+
         result = IndicatorResult(
             id=inst.id,
-            params={**inst.params, "priceField": price_field} if isinstance(inst.params, dict) else {"priceField": price_field},
+            params={**inst.params, "priceField": price_field},
             kind=cfg.get("kind", "overlay"),
             yAxis=cfg.get("yAxis", "price"),
             x=x,
             lines=lines,
+            seriesId=series_id,
         )
         return result, None
     except Exception as e:
@@ -183,11 +209,11 @@ def compute(rows: list[OHLCVRow], instances: list[IndicatorInstance]) -> Indicat
 
 def get_catalog() -> dict:
     """Return a compact catalog of built-in indicators and their param schemas."""
-    catalog = {
+    catalog: dict[str, Any] = {
         "catalogVersion": "2",
         "indicators": []
     }
-    add = catalog["indicators"].append
+    add = cast(list, catalog["indicators"]).append
 
     def sch(title: str, props: dict, required: list[str] | None = None, defaults: dict | None = None, kind: str = "overlay", yAxis: str = "price", lines: int = 1, id: str = "", name: str = ""):
         add({

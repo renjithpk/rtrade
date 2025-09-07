@@ -124,6 +124,23 @@
 }
 .editBtn:hover { background: var(--bg-elevated); }
 
+/* Export button - inherits from editBtn but with proper alignment */
+.exportBtn {
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-tertiary);
+  color: var(--text);
+  cursor: pointer;
+  align-self: center; /* Override the flex-start alignment */
+  height: 32px; /* Match actionBtn height for proper alignment */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.exportBtn:hover { background: var(--bg-elevated); }
+
 /* Modal styles */
 .modalOverlay {
   position: fixed;
@@ -307,7 +324,12 @@
   gap: var(--space-sm);
   align-items: end;
 }
-.actionsInline { display: flex; justify-content: flex-end; }
+.actionsInline { 
+  display: flex; 
+  justify-content: flex-end; 
+  gap: var(--space-sm);
+  align-items: center;
+}
 .narrowInput { width: 110px; }
 
 /* Remove the local DatePicker overrides since they're now global */
@@ -464,7 +486,7 @@
   }
   
   .quickRanges {
-  display: none; /* legacy */
+  display: none; /* kept for backwards-compat UI state; may be re-enabled by feature flag */
   }
 }
 

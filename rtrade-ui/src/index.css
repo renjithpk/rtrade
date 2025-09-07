@@ -32,7 +32,7 @@ html, body, #root {
 body {
   margin: 0;
   display: block;          /* <- was flex */
-  overflow-x: hidden;      /* prevent Plotly tester from creating horizontal scroll */
+  overflow-x: hidden;
   background: var(--bg);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
@@ -70,13 +70,5 @@ body {
 a { color: inherit; text-decoration: none; }
 button { font: inherit; }
 
-/* Tame Plotly's huge hidden tester element so it doesn't expand the page */
-#js-plotly-tester {
-  position: fixed !important;
-  left: -1px !important;
-  top: -1px !important;
-  width: 1px !important;
-  height: 1px !important;
-  pointer-events: none !important;
-  opacity: 0 !important;
-}
+/* Hidden helper used by some chart libraries (kept for safety) */
+/* placeholder for third-party test elements */

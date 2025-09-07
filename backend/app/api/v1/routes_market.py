@@ -6,6 +6,7 @@ import logging
 from app.schemas.market import SymbolSearchResponse, InstrumentType
 from fastapi import Query
 from app.core.timezone import parse_tz
+from datetime import datetime
 
 router = APIRouter(prefix="/market", tags=["market"])
 
@@ -26,7 +27,18 @@ def get_ohlcv(
         if not (isinstance(response_tz, str) and response_tz.lower() in {"exchange", "market"}):
             _ = parse_tz(response_tz)
         logger.debug(f"Cache miss for {symbol} {interval.value} ({start} \u2192 {end}), fetching from provider, response_tz={response_tz}")
-        return svc.ohlcv(symbol, interval, start, end, adjust, response_tz=response_tz)
+        # Normalize ISO string query parameters to datetime objects expected by service
+        def _norm(dt: str | None) -> datetime | None:
+            if dt is None:
+                return None
+            try:
+                return datetime.fromisoformat(dt.replace('Z', '+00:00'))
+            except Exception:
+                return None
+
+        s_dt = _norm(start)
+        e_dt = _norm(end)
+        return svc.ohlcv(symbol, interval, s_dt, e_dt, adjust, response_tz=response_tz)
     except Exception as e:
         raise HTTPException(status_code=503, detail=f"Provider error: {e}")
 
