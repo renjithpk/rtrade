@@ -253,7 +253,8 @@ class MarketDataService:
             SELECT COUNT(*) OVER() AS total, symbol, companyName, exchangeShortName AS exchange,
                    currency, isin, country, mktcap_num AS market_cap, active_flag AS active, 1.0 AS score
             FROM symbols
-            WHERE (symbol_l = ? OR name_l = ?)
+                        WHERE (symbol_l = ? OR name_l = ?)
+                            AND exchange_l IN ('nse','bse')
             {'' if include_inactive else 'AND active_flag = 1'}
             ORDER BY symbol
             LIMIT ? OFFSET ?;
@@ -271,6 +272,7 @@ class MarketDataService:
                 END AS score
               FROM symbols
               WHERE (symbol_l LIKE ? OR name_l LIKE ?)
+                AND exchange_l IN ('nse','bse')
                 {'' if exchange is None else 'AND exchange_l = ?'}
                 {'' if include_inactive else 'AND active_flag = 1'}
             )
