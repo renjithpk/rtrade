@@ -1,9 +1,10 @@
-import LazyPlot from "./LazyPlot";
+import LightweightChart from './LightweightChart';
 import type { OHLCVRow } from "../../features/market/types";
 import styles from "./CandleChart.module.css";
 import type { IndicatorInstance } from "../../lib/indicators.types";
 import { computeIndicators } from "../../lib/indicators.registry";
 import { useEffect, useState } from "react";
+import type { SeriesData } from './LightweightChart';
 
 export type CandleChartProps = {
   rows: OHLCVRow[];
@@ -28,32 +29,22 @@ export default function CandleChart({
   // Reference unused props to satisfy lint
   void _onBrush;
   void _enableZoomPan;
-  const trace = rows.length
-    ? [{
-        x: rows.map(b => b.ts),
-        open: rows.map(b => b.o),
-        high: rows.map(b => b.h),
-        low: rows.map(b => b.l),
-        close: rows.map(b => b.c),
-        type: "candlestick",
-        name,
-      } as unknown]
-    : [];
+  const mainSeries: SeriesData[] = rows.length ? [{
+    type: 'candlestick',
+    data: rows.map(r => ({ time: Math.floor(new Date(r.ts).getTime() / 1000) as any, open: r.o, high: r.h, low: r.l, close: r.c })),
+    name,
+  }] : [];
 
-  const adjLine = rows.length
-    ? [{
-        x: rows.map(b => b.ts),
-        y: rows.map(b => b.ac),
-        type: "scatter",
-        mode: "lines",
-        name: "Adj Close",
-        yaxis: "y2",
-      } as unknown]
-    : [];
+  const adjSeries: SeriesData[] = rows.length ? [{
+    type: 'line',
+    data: rows.map(r => ({ time: Math.floor(new Date(r.ts).getTime() / 1000) as any, value: r.ac })),
+    name: 'Adj Close',
+    color: '#888',
+  }] : [];
 
   const rootClass = [styles.root, className].filter(Boolean).join(" ");
 
-  const [overlayTraces, setOverlayTraces] = useState<any[]>([]);
+  const [overlaySeries, setOverlaySeries] = useState<SeriesData[]>([]);
 
   // Compute indicator overlay lines: prefer provider-based multi-instances when present
   useEffect(() => {
@@ -81,31 +72,21 @@ export default function CandleChart({
               } as any);
             }
           }
-          if (!cancelled) setOverlayTraces(traces);
+          if (!cancelled) setOverlaySeries(traces as any);
           return;
         } catch {}
       }
-      if (!cancelled) setOverlayTraces(traces);
+  if (!cancelled) setOverlaySeries(traces as any);
     };
     run();
     return () => { cancelled = true; };
   }, [rows, indicatorInstances]);
 
+  const allSeries = [...mainSeries, ...adjSeries, ...overlaySeries];
+
   return (
     <div className={rootClass}>
-  <LazyPlot
-        data={[...trace, ...adjLine, ...overlayTraces]}
-        layout={{
-          autosize: true,
-          margin: { l: 40, r: 10, t: 20, b: 40 },
-          xaxis: { title: "Date", rangeslider: { visible: false } },
-          yaxis: { title: "Price" },
-          yaxis2: { overlaying: "y", side: "right", showgrid: false, title: "Adj Close" },
-        }}
-        useResizeHandler
-        style={{ width: "100%", height: "100%" }}
-        config={{ displayModeBar: false }}
-      />
+      <LightweightChart series={allSeries} showVolume={false} style={{ width: '100%', height: '100%' }} />
     </div>
   );
 }
