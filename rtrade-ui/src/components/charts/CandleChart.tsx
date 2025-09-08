@@ -10,10 +10,9 @@ export type CandleChartProps = {
   name: string;
   indicatorInstances?: IndicatorInstance[];
 
-  // New optional props for interactions/overlays:
+  // Future interaction features:
   onBrush?: (t0ISO: string, t1ISO: string) => void;
   enableZoomPan?: boolean;
-  sessionBreaks?: string[];
 
   className?: string;
 };
@@ -22,15 +21,13 @@ export default function CandleChart({
   rows,
   name,
   indicatorInstances,
-  onBrush: _onBrush,          // optional, may be unused initially
-  enableZoomPan: _enableZoomPan,    // optional
-  sessionBreaks: _sessionBreaks,    // optional
+  onBrush: _onBrush,
+  enableZoomPan: _enableZoomPan,
   className
 }: CandleChartProps) {
-  // reference unused props to satisfy lint until they're used
+  // Reference unused props to satisfy lint
   void _onBrush;
   void _enableZoomPan;
-  void _sessionBreaks;
   const trace = rows.length
     ? [{
         x: rows.map(b => b.ts),
