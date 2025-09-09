@@ -82,7 +82,7 @@ Minimal LocalProvider structure:
 Integration points:
 - MarketPage and BacktestPage hold `instances: IndicatorInstance[]` in state
 - Pass `instances` to Candle/Backtest charts
-- Charts call Provider.compute(rows, instances) and render results as Plotly traces
+- Charts call Provider.compute(rows, instances) and render results as chart series/lines
 
 ## Rendering
 

@@ -464,7 +464,7 @@
   }
   
   .quickRanges {
-  display: none; /* legacy */
+  display: none; /* kept for backwards-compat UI state; may be re-enabled by feature flag */
   }
 }
 

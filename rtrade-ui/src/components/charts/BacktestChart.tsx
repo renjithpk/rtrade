@@ -34,7 +34,7 @@ export default function BacktestChart({
   // Convert OHLCV data to lightweight-charts format
   const candleData = useMemo(() => {
     return rows.map(row => ({
-      time: Math.floor(new Date(row.ts).getTime() / 1000) as any,
+      time: Math.floor(new Date(row.ts).getTime() / 1000) as any, // Convert to timestamp
       open: row.o,
       high: row.h,
       low: row.l,
@@ -42,9 +42,53 @@ export default function BacktestChart({
     }));
   }, [rows]);
 
-  // closedTrades will be inferred from trades when needed by markers
+  // Convert volume data
+  const volumeData = useMemo(() => {
+    if (!showVolume) return [];
+    return rows.map(row => ({
+      time: Math.floor(new Date(row.ts).getTime() / 1000) as any,
+      value: row.v,
+      color: row.c >= row.o ? '#26A69A80' : '#EF535080', // Semi-transparent
+    }));
+  }, [rows, showVolume]);
 
-  const classNames = [styles.root, className].filter(Boolean).join(' ');
+  // Convert trades to markers
+  const tradeMarkers = useMemo(() => {
+    if (!showTrades || !trades.length) return [];
+    
+    const markers: MarkerData[] = [];
+    
+    // Entry markers
+    trades.forEach(trade => {
+      const entryTime = Math.floor(new Date(trade.entryTs).getTime() / 1000) as any;
+      markers.push({
+        time: entryTime,
+        position: trade.side === 'long' ? 'belowBar' : 'aboveBar',
+        color: trade.side === 'long' ? '#00C851' : '#FF4444',
+        shape: trade.side === 'long' ? 'arrowUp' : 'arrowDown',
+        text: 'E',
+        size: 1,
+        id: `entry-${trade.id}`,
+      });
+    });
+
+    // Exit markers for closed trades
+    trades.filter(t => t.status === 'closed' && t.exitTs && t.exitPrice).forEach(trade => {
+      const exitTime = Math.floor(new Date(trade.exitTs!).getTime() / 1000) as any;
+      const isProfit = (trade.pnl ?? 0) >= 0;
+      markers.push({
+        time: exitTime,
+        position: trade.side === 'long' ? 'aboveBar' : 'belowBar',
+        color: isProfit ? '#00C851' : '#FF4444',
+        shape: trade.side === 'long' ? 'arrowDown' : 'arrowUp',
+        text: 'X',
+        size: 1,
+        id: `exit-${trade.id}`,
+      });
+    });
+
+    return markers;
+  }, [trades, showTrades]);
 
   // Indicator overlay lines
   const [indicatorSeries, setIndicatorSeries] = useState<SeriesData[]>([]);
@@ -100,74 +144,54 @@ export default function BacktestChart({
     return () => { cancelled = true; };
   }, [rows, indicatorInstances, onIndicatorsComputed]);
 
-  // Convert indicator series + main series into SeriesData
-  const candleSeries: SeriesData = {
-    type: 'candlestick',
-    data: candleData,
-    name: symbol,
-    upColor: '#26A69A',
-    downColor: '#EF5350',
-  };
-
-  const volumeSeries: SeriesData | null = showVolume && rows.length ? {
-    type: 'histogram',
-    data: rows.map(row => ({ time: Math.floor(new Date(row.ts).getTime() / 1000) as any, value: row.v, color: row.c >= row.o ? '#26A69A80' : '#EF535080' })),
-    name: 'Volume',
-    color: '#26A69A80',
-  } : null;
-
-  const allSeries = [candleSeries, volumeSeries, ...indicatorSeries].filter(Boolean) as SeriesData[];
-
-  // Convert trades to markers
-  const tradeMarkers = useMemo(() => {
-    if (!showTrades || !trades.length) return [] as MarkerData[];
+  // Combine all series
+  const allSeries = useMemo(() => {
+    const series: SeriesData[] = [];
     
-    const markers: MarkerData[] = [];
-    
-    // Entry markers
-    trades.forEach(trade => {
-      const entryTime = Math.floor(new Date(trade.entryTs).getTime() / 1000) as any;
-      markers.push({
-        time: entryTime,
-        position: trade.side === 'long' ? 'belowBar' : 'aboveBar',
-        color: trade.side === 'long' ? '#00C851' : '#FF4444',
-        shape: trade.side === 'long' ? 'arrowUp' : 'arrowDown',
-        text: 'E',
-        size: 1,
-        id: `entry-${trade.id}`,
+    // Main candlestick series
+    if (candleData.length > 0) {
+      series.push({
+        type: 'candlestick',
+        data: candleData,
+        name: symbol,
+        upColor: '#26A69A',
+        downColor: '#EF5350',
       });
-    });
+    }
 
-    // Exit markers for closed trades
-    trades.filter(t => t.status === 'closed' && t.exitTs && t.exitPrice).forEach(trade => {
-      const exitTime = Math.floor(new Date(trade.exitTs!).getTime() / 1000) as any;
-      const isProfit = (trade.pnl ?? 0) >= 0;
-      markers.push({
-        time: exitTime,
-        position: trade.side === 'long' ? 'aboveBar' : 'belowBar',
-        color: isProfit ? '#00C851' : '#FF4444',
-        shape: trade.side === 'long' ? 'arrowDown' : 'arrowUp',
-        text: 'X',
-        size: 1,
-        id: `exit-${trade.id}`,
+    // Volume series
+    if (showVolume && volumeData.length > 0) {
+      series.push({
+        type: 'histogram',
+        data: volumeData,
+        name: 'Volume',
+        color: '#26A69A80',
       });
-    });
+    }
 
-    return markers;
-  }, [trades, showTrades]);
+    // Indicator series
+    series.push(...indicatorSeries);
+
+    return series;
+  }, [candleData, volumeData, indicatorSeries, symbol, showVolume]);
 
   const handleMarkerClick = (markerId: string) => {
     if (!onTradeClick) return;
     
+    // Extract trade ID from marker ID
     const isEntry = markerId.startsWith('entry-');
     const isExit = markerId.startsWith('exit-');
     
     if (isEntry || isExit) {
       const tradeId = markerId.split('-')[1];
       const trade = trades.find(t => t.id === tradeId);
-      if (trade) onTradeClick(trade);
+      if (trade) {
+        onTradeClick(trade);
+      }
     }
   };
+
+  const classNames = [styles.root, className].filter(Boolean).join(' ');
 
   if (rows.length === 0) {
     return (
@@ -192,4 +216,4 @@ export default function BacktestChart({
     </div>
   );
 }
- 
+

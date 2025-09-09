@@ -185,6 +185,12 @@ export default function LightweightChart({
         candlestickSeries[1].setMarkers(markers);
       }
     }
+    // Ensure the time scale fits the newly set data (remove empty left/right padding)
+    try {
+      chart.timeScale().fitContent();
+    } catch (e) {
+      // ignore if timeScale not available yet
+    }
   }, [series, markers, showVolume]);
 
   // Handle marker clicks
@@ -215,6 +221,12 @@ export default function LightweightChart({
         width: containerWidth,
         height: containerHeight,
       });
+      // Re-fit content after resize so visible range stays tight to data
+      try {
+        chartRef.current.timeScale().fitContent();
+      } catch (e) {
+        // ignore
+      }
     }
   }, []);
 
