@@ -225,8 +225,8 @@ body {
 a { color: inherit; text-decoration: none; }
 button { font: inherit; }
 
-/* Tame Plotly tester element */
-#js-plotly-tester { position: fixed !important; left: -1px !important; top: -1px !important; width: 1px !important; height: 1px !important; pointer-events: none !important; opacity: 0 !important; }
+/* Hidden helper used by some chart libraries (kept for safety) */
+#js-plotly-tester { display: none; }
 
 /* === GLOBAL DATEPICKER OVERRIDES (inline popper) === */
 .react-datepicker-popper {
