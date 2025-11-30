@@ -1,0 +1,67 @@
+.card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--space-2xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.header {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--space-sm);
+  color: var(--text-secondary);
+}
+
+.header h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.pill {
+  padding: 2px 10px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  border: 1px solid transparent;
+}
+
+.pill.idle {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-muted);
+  border-color: var(--border);
+}
+
+.pill.connecting {
+  background: rgba(16, 110, 190, 0.2);
+  color: var(--text-secondary);
+  border-color: rgba(16, 110, 190, 0.4);
+}
+
+.pill.open {
+  background: rgba(0, 200, 81, 0.12);
+  color: #6df0a0;
+  border-color: rgba(0, 200, 81, 0.3);
+}
+
+.pill.error {
+  background: rgba(255, 68, 68, 0.12);
+  color: #ff8080;
+  border-color: rgba(255, 68, 68, 0.4);
+}
+
+.body {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.error {
+  margin: 0;
+  color: var(--error);
+  font-size: 0.85rem;
+}

@@ -1,0 +1,75 @@
+/* Indicator pill - consistent with app design tokens */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm, 12px);
+  /* prefer explicit pill color when provided, otherwise fall back to app border */
+  border: 1px solid var(--pill-color, var(--border));
+  /* left accent: use the pill color as a visual tie to chart series */
+  border-left: 4px solid var(--pill-color, var(--border));
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: var(--type-body);
+  margin: 6px;
+  min-height: 28px;
+}
+
+.label {
+  user-select: none;
+  line-height: 1;
+  max-width: 140px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--pill-text-color, #222);
+}
+
+/* Small inline remove button that blends with design language */
+.remove {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: none; /* remove white box / border */
+  background: transparent; /* keep consistent with other action buttons */
+  color: var(--text-weak);
+  cursor: pointer;
+  font-size: var(--type-body);
+  line-height: 1;
+}
+
+.remove:hover {
+  background: var(--bg-tertiary);
+  color: var(--text);
+}
+
+.pill:focus-visible,
+.remove:focus-visible {
+  outline: 2px solid var(--primary-focus);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.pillAccentSpaced {
+  padding-left: 8px; /* ensure text doesn't overlap left accent when colors are bright */
+}
+
+/* Visual differentiation for enabled (aria-pressed=true) vs disabled pills */
+.pill[aria-pressed="false"] {
+  opacity: 0.65;
+  filter: grayscale(30%);
+  background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.02));
+}
+
+.pill[aria-pressed="false"] .remove {
+  color: var(--text-weak);
+  opacity: 0.9;
+}
+
+.pill[aria-pressed="true"] {
+  opacity: 1;
+}

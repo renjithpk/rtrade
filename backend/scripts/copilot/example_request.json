@@ -1,0 +1,16 @@
+{
+  "symbol": "INFY.NS",
+  "interval": "1d",
+  "startDate": null,
+  "endDate": null,
+  "strategy": {
+    "template": "sma-crossover",
+    "params": {
+      "fast": 10,
+      "slow": 30,
+      "commission_bps": 5
+    }
+  },
+  "initialCapital": 100000,
+  "response_tz": "Asia/Kolkata"
+}

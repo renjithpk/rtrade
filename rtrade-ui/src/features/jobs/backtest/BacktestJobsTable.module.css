@@ -1,0 +1,25 @@
+/* Backtest-specific overrides only. Shared table/row/pagination styles live in JobsShared.module.css */
+
+.table {
+  /* small local font-size tweak for backtest table */
+  font-size: 0.95rem;
+}
+
+.th, .td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.headerRow { background: var(--bg-tertiary); }
+
+.sortable { cursor: pointer; user-select: none; }
+
+.rowClickable { cursor: pointer; }
+
+.emptyState { padding: 24px; text-align: center; color: var(--text-weak); }
+
+.row:hover { background: var(--bg-hover); }
+
+.rowUpdating { animation: highlightRow 2s ease-out; }
+@keyframes highlightRow { 0% { background-color: var(--color-highlight); } 100% { background-color: transparent; } }

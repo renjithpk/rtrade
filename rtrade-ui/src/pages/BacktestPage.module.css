@@ -1,0 +1,947 @@
+.backtestLayout {
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  min-height: 100vh;
+  overflow: auto;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+}
+
+.pageHeader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  padding: var(--space-lg) var(--space-2xl) var(--space-lg) var(--space-xl);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-secondary);
+}
+
+.headerTopRow,
+.headerBottomRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-lg);
+}
+
+.headerTopRow {
+  align-items: flex-end;
+}
+
+.headerBottomRow {
+  align-items: flex-start;
+}
+
+.headerField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 150px;
+  flex: 0 0 auto;
+}
+
+.headerLabel {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.metricsBar {
+  padding: var(--space-lg);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-lg);
+}
+
+.headerSelect,
+.headerInput {
+  height: var(--input-height);
+  padding: 0 var(--space-sm);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: var(--font-size-sm);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.headerSelect:focus,
+.headerInput:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary-focus);
+}
+
+.symbolField {
+  flex: 1 1 260px;
+  min-width: 220px;
+}
+
+.intervalField,
+.adjustField {
+  min-width: 120px;
+}
+
+.indicatorField {
+  min-width: 180px;
+  flex: 0 1 260px;
+  max-width: 300px;
+}
+
+.indicatorControls {
+  display: flex;
+  gap: var(--space-xs);
+  align-items: center;
+}
+
+.indicatorControls select {
+  flex: 1 1 200px;
+  min-width: 140px;
+  max-width: 220px;
+}
+
+.indicatorButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-md);
+  height: var(--input-height);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-tertiary);
+  color: var(--text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.indicatorButton:hover:not(:disabled) {
+  background: var(--bg-elevated);
+  border-color: var(--border-light);
+}
+
+.indicatorButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.headerDateGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.headerDateGroup .headerField {
+  min-width: 150px;
+}
+
+.headerField :global(.react-datepicker-wrapper) {
+  width: 100%;
+}
+
+.headerField :global(.react-datepicker__input-container input) {
+  height: var(--input-height);
+  width: 100%;
+  padding: 0 var(--space-sm);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: var(--font-size-sm);
+}
+
+.headerField :global(.react-datepicker__input-container input:focus) {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary-focus);
+}
+
+.headerQuickRanges {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex-wrap: wrap;
+  min-width: 180px;
+}
+
+.rangeSummary {
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.quickRangeButton {
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-tertiary);
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.quickRangeButton:hover {
+  background: var(--bg-elevated);
+  border-color: var(--border-light);
+  color: var(--text);
+}
+
+.strategyGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  flex: 1 1 420px; /* expand strategy area */
+  min-width: 220px;
+  max-width: 100%;
+}
+
+.strategyRow {
+  display: flex;
+  gap: var(--space-md);
+  align-items: center;
+}
+
+.strategyRow .headerSelect {
+  flex: 0 0 220px; /* fixed select width */
+}
+
+.strategyRow .strategyHint {
+  flex: 1 1 auto; /* expand description to available width */
+}
+
+.paramsGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 120px;
+  flex: 0 0 auto;
+}
+
+.paramsRow {
+  display: flex;
+  gap: var(--space-xs);
+  align-items: center;
+}
+
+.paramsButtonInline {
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.paramsButtonInline:hover {
+  background: rgba(255,255,255,0.04);
+}
+
+.paramsSummary {
+  display: flex;
+  align-items: center;
+  min-height: var(--input-height);
+  padding: 0 var(--space-sm);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.paramsSummaryInvalid {
+  border-color: rgba(255, 82, 82, 0.6);
+  background: rgba(255, 82, 82, 0.12);
+  color: var(--error);
+}
+
+.paramsButton {
+  align-self: flex-start;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.paramsButton:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--border-light);
+}
+
+.capitalField {
+  min-width: 120px;
+  max-width: 160px;
+  flex: 0 1 170px;
+}
+
+.strategyHint {
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+}
+
+.statusCluster {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+  min-width: 200px;
+  /* Align with the baseline of inputs in the same row (which include a label above). */
+  align-self: flex-end;
+  /* Ensure comparable vertical size so badges center-align against input controls */
+  min-height: var(--input-height);
+}
+
+.headerActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+  margin-left: auto;
+  align-self: flex-end;
+}
+
+.symbolInput :global(.ss__control) {
+  min-height: var(--input-height);
+  height: var(--input-height);
+  font-size: var(--font-size-sm);
+}
+
+.symbolInput :global(.ss__single-value) {
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.02em;
+}
+
+.symbolInput :global(.ss__placeholder) {
+  color: var(--text-weak);
+}
+
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 1px solid var(--border);
+  background: var(--bg-tertiary);
+  color: var(--text);
+}
+
+.status-running {
+  background: rgba(0, 120, 212, 0.18);
+  color: var(--primary);
+  border-color: rgba(0, 120, 212, 0.45);
+}
+
+.status-completed {
+  background: rgba(0, 200, 81, 0.16);
+  color: var(--success);
+  border-color: rgba(0, 200, 81, 0.5);
+}
+
+.status-failed {
+  background: rgba(255, 68, 68, 0.18);
+  color: var(--error);
+  border-color: rgba(255, 68, 68, 0.5);
+}
+
+.status-cancelled,
+.status-idle {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-muted);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.status-pending {
+  background: rgba(255, 152, 0, 0.18);
+  color: var(--warning);
+  border-color: rgba(255, 152, 0, 0.45);
+}
+
+.status-progress {
+  background: rgba(0, 120, 212, 0.12);
+  color: var(--primary);
+  border-color: rgba(0, 120, 212, 0.25);
+}
+
+.jobTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.headerError {
+  color: var(--error);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.headerButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 8px 16px;
+  border-radius: var(--radius-md);
+  border: none;
+  background: var(--primary);
+  color: #fff;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.headerButton:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.headerButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.headerGhost {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+.headerGhost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.headerStop {
+  background: var(--error);
+}
+
+
+.headerStop:hover:not(:disabled) {
+  background: var(--error-hover);
+}
+
+.resultsContainer {
+  padding: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  min-height: 400px;
+}
+
+
+
+.resultsTabs {
+  display: inline-flex;
+  gap: var(--space-sm);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: var(--space-sm);
+}
+
+.tabButton {
+  padding: 6px 12px;
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.tabButton:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.tabButtonActive {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--border);
+}
+
+.resultsBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.tradeListWrap {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.activityPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  overflow-y: auto;
+  padding-right: var(--space-sm);
+}
+
+.activityRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.07);
+  padding-bottom: var(--space-xs);
+}
+
+.activityLabel {
+  font-weight: var(--font-weight-medium);
+  color: var(--text-muted);
+  text-transform: uppercase;
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.04em;
+}
+
+.activityValue {
+  color: var(--text);
+  font-weight: var(--font-weight-semibold);
+  text-align: right;
+}
+
+.activityError {
+  color: var(--error);
+}
+
+.activityEmpty {
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+  padding: var(--space-md) 0;
+}
+
+.panel {
+  margin: var(--space-md) var(--space-lg);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+}
+
+.chartWrapper {
+  position: relative;
+  width: 100%;
+  height: 520px;
+  background: var(--chart-bg);
+  padding: var(--space-lg);
+}
+
+.chartToolbar {
+  position: absolute;
+  top: var(--space-md);
+  left: var(--space-md);
+  right: var(--space-md);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-md);
+  z-index: 40;
+  pointer-events: none;
+}
+
+.toolbarSection {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.overlayToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 6px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+  transition: background 0.18s ease, border 0.18s ease;
+}
+
+.overlayToggle:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.overlayToggle:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.overlayToggleActive {
+  background: rgba(0, 120, 212, 0.16);
+  border-color: rgba(0, 120, 212, 0.4);
+  color: var(--primary);
+}
+
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  padding: var(--space-lg);
+}
+
+.modalContent {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  width: min(760px, 92vw);
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-lg);
+}
+
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-md) var(--space-lg);
+  border-bottom: 1px solid var(--border);
+}
+
+.modalTitle {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.modalClose {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 1.5rem;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.modalClose:hover {
+  color: var(--text);
+}
+
+.modalBody {
+  padding: var(--space-lg);
+  overflow: auto;
+}
+
+.modalBody :global(form) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.modalActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+  margin-top: var(--space-lg);
+}
+
+.modalBtn {
+  padding: 6px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.modalBtn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--border-light);
+}
+
+.modalPrimary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.modalPrimary:hover {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+.modalEmpty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 200px;
+}
+
+.modalMessage {
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+.metricsBar {
+  margin: var(--space-lg);
+  padding: var(--space-lg);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-lg);
+}
+
+.metricItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.metricLabel {
+  font-size: var(--font-size-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-muted);
+}
+
+.metricValue {
+  font-size: var(--type-heading-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text);
+  line-height: var(--line-height-tight);
+}
+
+.metricValue.positive {
+  color: var(--success);
+}
+
+.metricValue.negative {
+  color: var(--error);
+}
+
+@media (max-width: 1280px) {
+  .pageHeader {
+    padding-right: var(--space-xl);
+  }
+
+  .headerTopRow,
+  .headerBottomRow {
+    gap: var(--space-md);
+  }
+
+  .headerQuickRanges {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 1024px) {
+  .pageHeader {
+    padding: var(--space-lg);
+  }
+
+  .headerTopRow,
+  .headerBottomRow {
+    align-items: flex-start;
+  }
+
+  .headerField {
+    min-width: 140px;
+  }
+
+  .headerDateGroup .headerField {
+    min-width: 140px;
+  }
+
+  .indicatorField,
+  .paramsGroup,
+  .capitalField {
+    min-width: 150px;
+  }
+
+  .panel {
+    margin: var(--space-md);
+  }
+
+  .chartWrapper {
+    padding: var(--space-lg);
+  }
+
+  .metricsBar {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .pageHeader {
+    padding: var(--space-md);
+    gap: var(--space-md);
+  }
+
+  .headerTopRow,
+  .headerBottomRow {
+    gap: var(--space-sm);
+  }
+
+  .headerField,
+  .headerDateGroup .headerField,
+  .strategyGroup,
+  .indicatorField,
+  .paramsGroup,
+  .capitalField,
+  .headerQuickRanges {
+    flex: 1 1 100%;
+    min-width: 100%;
+  }
+
+  .headerQuickRanges {
+    justify-content: flex-start;
+  }
+
+  .panel {
+    margin: var(--space-sm) var(--space-md);
+  }
+
+  .chartWrapper {
+    padding: var(--space-md);
+    min-height: 420px;
+  }
+
+  .metricsBar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-md);
+  }
+}
+
+/* React DatePicker custom styles */
+:global(.react-datepicker-wrapper) {
+  width: 100%;
+}
+
+:global(.react-datepicker__input-container input) {
+  width: 100%;
+}
+
+:global(.react-datepicker) {
+  font-family: inherit;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+}
+
+:global(.react-datepicker__header) {
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+:global(.react-datepicker__current-month) {
+  color: var(--text);
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-md);
+}
+
+:global(.react-datepicker__day-names) {
+  background: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border);
+}
+
+:global(.react-datepicker__day-name) {
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+:global(.react-datepicker__day) {
+  color: var(--text);
+  font-size: var(--font-size-sm);
+  border-radius: var(--radius-sm);
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+:global(.react-datepicker__day:hover) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+:global(.react-datepicker__day--selected) {
+  background: var(--primary);
+  color: #fff;
+}
+
+:global(.react-datepicker__day--selected:hover) {
+  background: var(--primary-hover);
+}
+
+:global(.react-datepicker__day--keyboard-selected) {
+  background: var(--primary-focus);
+  color: var(--text);
+}
+
+:global(.react-datepicker__day--outside-month) {
+  color: var(--text-muted);
+}
+
+:global(.react-datepicker__day--disabled) {
+  color: var(--text-weak);
+  cursor: not-allowed;
+}
+
+:global(.react-datepicker__navigation) {
+  background: none;
+  border: none;
+  color: var(--text);
+  font-size: var(--font-size-lg);
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+
+:global(.react-datepicker__navigation:hover) {
+  color: var(--primary);
+}
+
+:global(.react-datepicker__triangle) {
+  display: none;
+}

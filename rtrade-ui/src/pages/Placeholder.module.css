@@ -1,0 +1,18 @@
+.root {
+  background: var(--bg-elevated);
+  border: 1px dashed var(--border-light);
+  border-radius: var(--radius-card);
+  padding: var(--space-3xl);
+  color: var(--text-muted);
+}
+
+.root h1 {
+  color: var(--text-secondary);
+  font-size: 1.25rem;
+  margin-bottom: var(--space-lg);
+}
+
+.root p {
+  margin: 0;
+  line-height: 1.6;
+}

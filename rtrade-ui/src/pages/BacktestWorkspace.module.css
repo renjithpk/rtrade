@@ -1,0 +1,48 @@
+.root {
+  display: block; /* single column layout */
+  gap: var(--space-2xl);
+}
+
+.primaryPane {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xl);
+}
+
+.sidebar {
+  display: none; /* sidebar removed for expanded canvas */
+}
+
+.symbolSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+}
+
+.workspaceCanvas {
+  min-width: 0;
+}
+
+.placeholder {
+  background: var(--bg-elevated);
+  border: 1px dashed var(--border-light);
+  border-radius: var(--radius-card);
+  padding: var(--space-2xl);
+  color: var(--text-muted);
+}
+
+.placeholder h2 {
+  margin-top: 0;
+  margin-bottom: var(--space-lg);
+  color: var(--text-secondary);
+  font-size: 1rem;
+}
+
+.placeholder ul {
+  margin: 0;
+  padding-left: var(--space-2xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}

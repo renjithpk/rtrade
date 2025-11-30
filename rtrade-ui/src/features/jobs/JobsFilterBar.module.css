@@ -1,0 +1,45 @@
+.filters {
+  display: flex;
+  gap: var(--space-md);
+  align-items: center;
+}
+
+.kindSelect {
+  padding: var(--space-2xs) var(--space-sm);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.filterPills {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.filterButton {
+  border: none;
+  background: transparent;
+  padding: var(--space-2xs) var(--space-sm);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.filterButton:hover {
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+
+.filterButtonActive {
+  background: var(--primary);
+  color: #fff;
+}
+
+.filterButtonActive:hover {
+  background: var(--primary-hover);
+}

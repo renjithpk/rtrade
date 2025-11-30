@@ -1,0 +1,42 @@
+{
+  "name": "rtrade-ui",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "NODE_OPTIONS=--max-old-space-size=4096 tsc -b && NODE_OPTIONS=--max-old-space-size=4096 vite build",
+    "lint": "eslint .",
+    "preview": "vite preview",
+    "test": "vitest"
+  },
+  "dependencies": {
+    "@rjsf/core": "^5.21.0",
+    "@rjsf/validator-ajv8": "^5.21.0",
+    "axios": "^1.11.0",
+    "buffer": "^6.0.3",
+    "eventsource": "^4.0.0",
+    "jsdom": "^21.1.0",
+    "lightweight-charts": "^4.2.3",
+    "prism-react-renderer": "^2.4.0",
+    "prismjs": "^1.30.0",
+    "react": "^19.1.1",
+    "react-datepicker": "^8.7.0",
+    "react-dom": "^19.1.1",
+    "react-router-dom": "^6.26.2",
+    "react-select": "^5.10.2",
+    "react-simple-code-editor": "^0.14.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.33.0",
+    "@types/react": "^19.1.10",
+    "@vitejs/plugin-react": "^5.0.2",
+    "eslint": "^9.33.0",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-react-refresh": "^0.4.20",
+    "globals": "^16.3.0",
+    "typescript-eslint": "^8.39.1",
+    "vite": "^7.1.2",
+    "vitest": "^1.2.0"
+  }
+}

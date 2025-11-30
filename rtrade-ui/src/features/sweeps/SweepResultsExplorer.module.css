@@ -1,0 +1,255 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: var(--space-2xl);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-lg);
+}
+
+.title {
+  margin: 0;
+  font-size: 1.4rem;
+  color: var(--text-primary);
+}
+
+.subtitle {
+  margin: var(--space-3xs) 0 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.jobId {
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.metaItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+}
+
+.statusBadge {
+  padding: var(--space-4xs) var(--space-sm);
+  border-radius: var(--radius-pill);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.status-pending {
+  background: rgba(255, 193, 7, 0.15);
+  color: #f5a623;
+}
+
+.status-running {
+  background: rgba(84, 190, 255, 0.15);
+  color: var(--accent-primary);
+}
+
+.status-completed {
+  background: rgba(46, 204, 113, 0.15);
+  color: #2ecc71;
+}
+
+.status-failed {
+  background: rgba(255, 107, 107, 0.15);
+  color: #ff6b6b;
+}
+
+.status-cancelled {
+  background: rgba(189, 195, 199, 0.15);
+  color: #bdc3c7;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-lg);
+}
+
+.controlLabel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4xs);
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.select {
+  appearance: none;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  padding: var(--space-3xs) var(--space-md);
+  font-size: 0.9rem;
+}
+
+.select:focus {
+  outline: 2px solid rgba(84, 190, 255, 0.35);
+  border-color: var(--accent-primary);
+}
+
+.content {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr));
+  gap: var(--space-xl);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-xl);
+  background: var(--bg-subtle);
+}
+
+.cardHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-md);
+}
+
+.cardHeader h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--text-primary);
+}
+
+.cardHint {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.table th,
+.table td {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  padding: var(--space-4xs) var(--space-sm);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.paramList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3xs);
+}
+
+.paramPill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4xs);
+  padding: var(--space-5xs) var(--space-2xs);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.paramName {
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.errorBanner,
+.loadingBanner {
+  padding: var(--space-3xs) var(--space-md);
+  border-radius: var(--radius-md);
+  font-size: 0.85rem;
+}
+
+.errorBanner {
+  background: rgba(255, 107, 107, 0.15);
+  color: #ff6b6b;
+}
+
+.loadingBanner {
+  background: rgba(84, 190, 255, 0.12);
+  color: var(--accent-primary);
+}
+
+.heatmapGrid {
+  display: grid;
+  gap: 1px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.cornerCell {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.axisLabel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3xs);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.axisLabelX {
+  writing-mode: horizontal-tb;
+}
+
+.axisLabelY {
+  justify-content: flex-start;
+  padding-left: var(--space-sm);
+}
+
+.heatmapCell {
+  min-height: 3.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+@media (max-width: 960px) {
+  .root {
+    padding: var(--space-xl);
+  }
+
+  .heatmapCell {
+    min-height: 2.5rem;
+  }
+}

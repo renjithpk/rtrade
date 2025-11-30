@@ -1,0 +1,24 @@
+/* Minimal styles for Jobs page layout */
+.root {
+  padding: 20px;
+}
+.headerRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+/* Widgets container pushed to the far right */
+.headerWidgets {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Layout used by Jobs page: header row + main timeline area. Sidebar removed (status card moved to header). */
+.content {
+  display: block;
+}
+

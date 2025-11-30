@@ -1,0 +1,55 @@
+.editor {
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background-color: #f8f9fa;
+  font-family: 'Fira Code', 'Fira Mono', monospace;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow: auto;
+  height: 100%;
+  cursor: text;
+}
+
+.editor:focus-within {
+  border-color: #007bff;
+  box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
+}
+
+.editor.error {
+  border-color: #dc3545;
+}
+
+.editor.error:focus-within {
+  border-color: #dc3545;
+  box-shadow: 0 0 0 2px rgba(220, 53, 69, 0.25);
+}
+
+/* Override Prism.js theme colors for better integration */
+.editor :global(.token.property) {
+  color: #005cc5;
+}
+
+.editor :global(.token.string) {
+  color: #032f62;
+}
+
+.editor :global(.token.number) {
+  color: #005cc5;
+}
+
+.editor :global(.token.boolean) {
+  color: #d73a49;
+}
+
+.editor :global(.token.null) {
+  color: #d73a49;
+}
+
+.editor :global(.token.operator) {
+  color: #d73a49;
+}
+
+.editor :global(textarea) {
+  cursor: text !important;
+  caret-color: #000 !important;
+}
