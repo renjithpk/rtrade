@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Redirecting…</title>
+    <script>
+      // GitHub Pages SPA fallback for BrowserRouter.
+      // Redirects `/repo/some/deep/link` -> `/repo/?/some/deep/link`.
+      (function () {
+        var l = window.location;
+        var segments = l.pathname.split('/');
+        var repo = segments.length > 1 ? segments[1] : '';
+        var base = repo ? '/' + repo + '/' : '/';
+
+        var relativePath = l.pathname.startsWith(base)
+          ? l.pathname.slice(base.length)
+          : l.pathname.replace(/^\//, '');
+
+        var search = l.search ? l.search.slice(1).replace(/&/g, '~and~') : '';
+        var redirectUrl =
+          l.origin +
+          base +
+          '?/' +
+          relativePath +
+          (search ? '&' + search : '') +
+          l.hash;
+
+        l.replace(redirectUrl);
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

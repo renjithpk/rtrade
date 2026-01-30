@@ -4,8 +4,26 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/rtrade/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // GitHub Pages SPA deep-link support: converts `/?/path` back to `/path`.
+      // Pairs with `public/404.html`.
+      (function () {
+        var l = window.location;
+        if (l.search && l.search.startsWith('?/')) {
+          var decoded =
+            l.search
+              .slice(2)
+              .split('&')
+              .map(function (s) {
+                return s.replace(/~and~/g, '&');
+              })
+              .join('?');
+          window.history.replaceState(null, '', l.pathname + decoded + l.hash);
+        }
+      })();
+    </script>
     <title>Vite + React + TS</title>
-    <script type="module" crossorigin src="/rtrade/assets/index-sxZPcC9K.js"></script>
+    <script type="module" crossorigin src="/rtrade/assets/index-4wagpP8v.js"></script>
     <link rel="stylesheet" crossorigin href="/rtrade/assets/index-B-bS0HUn.css">
   </head>
   <body>
